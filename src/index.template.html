@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Pip Hopper</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#5fb4ff;font-family:system-ui,-apple-system,Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;color:#fff}
+  canvas{position:fixed;inset:0;display:block;width:100vw;height:100vh}
+  .screen{position:fixed;inset:0;display:flex;opacity:0;visibility:hidden;pointer-events:none;transform:scale(.97);
+    transition:opacity .2s ease-out,transform .2s ease-out,visibility 0s linear .2s;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 20px)}
+  .screen.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .2s ease-out,transform .2s ease-out}
+  .dim{background:rgba(8,18,45,.6)}
+  .scroll{justify-content:flex-start;overflow-y:auto;touch-action:pan-y;gap:10px}
+  .title{font-weight:900;font-size:64px;line-height:.92;text-align:center;letter-spacing:1px;
+    -webkit-text-stroke:3px rgba(10,30,70,.55);paint-order:stroke fill;margin-bottom:4px}
+  .title .a{color:#ffd23a}.title .b{color:#ff8a2a}
+  h2{margin:0 0 4px;font-size:32px;font-weight:900;text-align:center;-webkit-text-stroke:2px rgba(10,30,70,.5);paint-order:stroke fill}
+  .btn{width:min(78vw,300px);padding:15px 10px;border:0;border-radius:18px;font:800 21px system-ui,Roboto,sans-serif;color:#fff;
+    background:linear-gradient(#ffa64d,#ff7a1a);box-shadow:0 5px 0 #c2540c,0 8px 18px rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .btn{transition:transform 90ms ease-out}
+  .btn:active,.pressed{transform:scale(.93) translateY(2px)}
+  .btn.big{padding:20px 10px;font-size:27px;border-radius:22px}
+  .row2{display:flex;gap:12px;width:min(78vw,300px)}
+  .btn.sec{flex:1;width:auto;padding:12px 6px;font-size:16px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .btn.sec svg{width:24px;height:24px}
+  .btn.blue{background:linear-gradient(#5fb8ff,#2f8fe0);box-shadow:0 5px 0 #1d5fa8,0 8px 18px rgba(0,0,0,.25)}
+  .btn.green{background:linear-gradient(#6ad67f,#3fb25a);box-shadow:0 5px 0 #26803c,0 8px 18px rgba(0,0,0,.25)}
+  .btn.purple{background:linear-gradient(#a98bff,#7a4fd6);box-shadow:0 5px 0 #5130a3,0 8px 18px rgba(0,0,0,.25)}
+  .btn.grey{background:linear-gradient(#8d99ad,#66728a);box-shadow:0 5px 0 #475166,0 8px 18px rgba(0,0,0,.25)}
+  .btn[disabled]{filter:grayscale(.8);opacity:.6}
+  .best{font-weight:800;font-size:20px;color:#ffd23a;-webkit-text-stroke:1.5px rgba(10,30,70,.5);paint-order:stroke fill}
+  .hint{font-size:15px;opacity:.95;text-align:center;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .coinpill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px;border-radius:999px;background:rgba(10,25,60,.45);
+    font-weight:900;font-size:19px;color:#ffe27a}
+  .coinpill img{width:24px;height:24px}
+  .coinpill.bump{animation:bump .45s}
+  @keyframes bump{30%{transform:scale(1.35)}}
+  /* HUD */
+  #hud{position:fixed;left:0;right:0;top:0;display:none;align-items:flex-start;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 8px) 12px 10px 14px;background:linear-gradient(rgba(10,25,60,.38),rgba(10,25,60,0));pointer-events:none}
+  #hud.on{display:flex}
+  #score{font-weight:900;font-size:30px;line-height:1;-webkit-text-stroke:2px rgba(10,30,70,.55);paint-order:stroke fill}
+  #height{font-weight:800;font-size:15px;opacity:.95;margin-top:3px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  #hudR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  #hudRow{display:flex;align-items:center;gap:8px}
+  #hudBest{font-weight:800;font-size:14px;color:#ffd23a;-webkit-text-stroke:1px rgba(10,30,70,.5);paint-order:stroke fill}
+  #pauseBtn{pointer-events:auto;width:52px;height:52px;border-radius:14px;border:0;background:rgba(255,255,255,.88);
+    box-shadow:0 3px 0 rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;gap:6px}
+  #pauseBtn i{display:block;width:7px;height:19px;border-radius:2px;background:#2f4a7a}
+  #testBadge{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);display:none;white-space:nowrap;
+    background:rgba(122,79,214,.9);border-radius:12px;padding:6px 12px;font-weight:800;font-size:14px;text-align:center;pointer-events:none;min-width:170px}
+  #testBadge.on{display:block}
+  #testBar{height:6px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:4px;overflow:hidden}
+  #testBar i{display:block;height:100%;width:0;background:#ffe27a}
+  /* cards */
+  .card{width:min(94vw,440px);background:rgba(255,255,255,.95);color:#22355c;border-radius:20px;padding:14px 16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .card h3{margin:0 0 10px;font-size:18px}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .row label{flex:0 0 76px;font-weight:700;font-size:15px}
+  .row input[type=range]{flex:1;min-width:0;width:40px;height:48px;-webkit-appearance:none;appearance:none;background:transparent}
+  .row input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#d5deea}
+  .row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:15px;margin-top:-11px;
+    background:#ff8a2a;border:3px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.3)}
+  .tog{flex:0 0 64px;height:48px;border-radius:24px;transition:transform 90ms;border:0;font:800 14px system-ui,Roboto,sans-serif;color:#fff;background:#9aa5b8}
+  .tog.on{background:#3fb25a}
+  .tog:active,.bt button:active,.qt:active{transform:scale(.92)}
+  .val{flex:0 0 46px;text-align:right;font-weight:700;font-size:14px}
+  .small{font-size:14px;color:#5a6a88}
+  /* characters */
+  .chars{display:flex;flex-direction:column;gap:10px;width:min(94vw,440px)}
+  .ch{display:flex;gap:12px;background:rgba(255,255,255,.95);color:#22355c;border-radius:18px;padding:10px 12px;border:3px solid transparent;
+    box-shadow:0 4px 12px rgba(0,0,0,.15)}
+  .ch.sel{border-color:#3fb25a;background:#f0fff2}
+  .ch.locked .pv{filter:saturate(.55) brightness(.92)}
+  .pv{flex:0 0 76px;height:76px;border-radius:14px;background:linear-gradient(#bfe3ff,#e8f6ff);display:flex;align-items:center;justify-content:center;position:relative}
+  .pv img{width:66px;height:66px}
+  .pv .lock{position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:13px;background:#66728a;color:#fff;
+    font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+  .ci{flex:1;min-width:0}
+  .ci b{font-size:16px;display:block}
+  .pj{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;margin:3px 0;color:#3b4d72}
+  .pj img{width:18px;height:18px;object-fit:contain}
+  .ds{font-size:13.5px;color:#5a6a88;line-height:1.3}
+  .st{display:inline-block;margin-top:6px;font-size:13px;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff}
+  .st.s{background:#3fb25a}.st.u{background:#2f8fe0}.st.l{background:#8d99ad}
+  .bt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .bt{gap:8px!important}
+  .bt button{min-height:48px;min-width:96px;transition:transform 90ms;border:0;border-radius:14px;padding:10px 14px;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:#2f8fe0}
+  .bt button.o{background:#ff8a2a}.bt button.p{background:#7a4fd6}
+  .bt button[disabled]{background:#b9c2d0}
+  #score.pop{animation:pop .35s ease-out}
+  @keyframes pop{30%{transform:scale(1.3);color:#ffe27a}}
+  .dialog{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(8,18,45,.55);
+    opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility 0s linear .18s}
+  .dialog.on{opacity:1;visibility:visible;transition:opacity .18s ease-out}
+  .dialog .card{text-align:center;transform:scale(.94);transition:transform .18s ease-out}
+  .dialog.on .card{transform:none}
+  .dialog .card p{margin:4px 0 14px;font-size:16px;font-weight:600}
+  .dialog .acts{display:flex;gap:10px;justify-content:center}
+  .dialog .acts .btn{width:auto;flex:1;font-size:18px;padding:13px 8px}
+  .quick{display:flex;gap:14px;margin-top:4px}
+  .qt{width:120px;min-height:56px;border:0;border-radius:16px;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:#66728a;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 90ms}
+  .qt.on{background:#3fb25a}
+  .qt svg{width:22px;height:22px}
+  #shootBtn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);width:84px;height:84px;
+    border-radius:42px;border:4px solid rgba(255,255,255,.9);background:radial-gradient(circle at 40% 35%,#ffb35c,#ff7a1a);
+    box-shadow:0 6px 16px rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;z-index:4;opacity:.92}
+  #shootBtn.on{display:flex}
+  #shootBtn.down{transform:translateX(-50%) scale(.9)}
+  #shootBtn svg{width:40px;height:40px}
+  .seg{display:flex;flex:1;gap:6px}
+  .seg button{flex:1;min-height:48px;border:0;border-radius:14px;background:#e3e9f2;color:#22355c;font:800 14px system-ui,Roboto,sans-serif}
+  .seg button.on{background:#ff8a2a;color:#fff}
+  #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 30px);transform:translateX(-50%) translateY(30px);opacity:0;
+    background:rgba(20,30,55,.92);padding:12px 18px;border-radius:14px;font-weight:800;transition:all .25s;pointer-events:none;z-index:50;text-align:center}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;background:#5fb4ff;z-index:60}
+  #err{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;display:none;background:#b00020;color:#fff;font:12px/1.35 monospace;
+    padding:10px;border-radius:10px;white-space:pre-wrap;max-height:40vh;overflow:auto}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div><div id="score">0</div><div id="height">0 m</div></div>
+  <div id="hudR">
+    <div id="hudRow"><span class="coinpill" id="hudCoins"><img class="coinimg" alt=""><span>0</span></span>
+      <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button></div>
+    <div id="hudBest"></div>
+  </div>
+</div>
+<div id="testBadge"><div id="testName">TESTLAUF</div><div id="testTxt" style="font-size:13px;opacity:.95">0 / 2000 m</div><div id="testBar"><i></i></div></div>
+
+<div id="menu" class="screen" style="justify-content:flex-start;gap:12px">
+  <div style="height:3vh"></div>
+  <div class="title"><span class="a">PIP</span><br><span class="b">HOPPER</span></div>
+  <span class="coinpill" id="menuCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div id="stage" style="flex:1;min-height:120px;width:10px"></div>
+  <div class="best" id="menuBest"></div>
+  <button class="btn big" data-act="play">Spielen</button>
+  <div class="row2">
+    <button class="btn purple sec" data-act="chars"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c.8-4.6 4.3-7 8.5-7s7.7 2.4 8.5 7z"/></svg>Charaktere</button>
+    <button class="btn blue sec" data-act="settings"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10.3 2h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9L2 13.7v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>Einstellungen</button>
+  </div>
+  <div class="hint" id="menuHint">Handy neigen zum Lenken · Tippen zum Schießen</div>
+</div>
+
+<div id="chars" class="screen dim scroll">
+  <h2>Charaktere</h2>
+  <span class="coinpill" id="charsCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div class="hint">Alle 500 m gibt es eine Münze · 10 Münzen schalten einen Charakter frei</div>
+  <div class="chars" id="charList"></div>
+  <button class="btn" data-act="back">Zurück</button>
+</div>
+
+<div id="pause" class="screen dim">
+  <h2>Pause</h2>
+  <button class="btn green" data-act="resume">Weiter</button>
+  <button class="btn" data-act="restart">Neu starten</button>
+  <button class="btn blue" data-act="settings">Einstellungen</button>
+  <button class="btn grey" data-act="menu">Hauptmenü</button>
+  <div class="quick">
+    <button class="qt" id="qMus"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l11-2v13.5a3 3 0 1 1-2-2.8V6.4L11 7.6v9.9a3 3 0 1 1-2-2.8z"/></svg><span>Musik</span></button>
+    <button class="qt" id="qSfx"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Effekte</span></button>
+  </div>
+</div>
+
+<div id="over" class="screen dim">
+  <h2 style="color:#ff6a4a">Abgestürzt!</h2>
+  <div class="hint" style="font-size:18px">Punkte</div>
+  <div id="overScore" style="font-size:58px;font-weight:900;-webkit-text-stroke:2px rgba(10,30,70,.5);paint-order:stroke fill">0</div>
+  <div class="hint" id="overHeight"></div>
+  <div class="best" id="overBest"></div>
+  <div id="overNew" style="font-weight:900;font-size:24px;color:#7dff9a;display:none">Neuer Rekord!</div>
+  <span class="coinpill" id="overCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div style="height:6px"></div>
+  <button class="btn" data-act="restart">Nochmal</button>
+  <button class="btn grey" data-act="menu">Hauptmenü</button>
+</div>
+
+<div id="testend" class="screen dim">
+  <h2 id="teTitle">Testlimit von 2000 m erreicht!</h2>
+  <img id="teImg" alt="" style="width:96px;height:96px">
+  <div class="hint" id="teName" style="font-size:18px"></div>
+  <div class="hint" id="teHeight"></div>
+  <div class="hint" style="font-size:13px;opacity:.85">Testläufe bringen keine Münzen und zählen nicht für den Rekord.</div>
+  <span class="coinpill" id="teCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <button class="btn purple" data-act="retest">Nochmal testen</button>
+  <button class="btn" id="teUnlock" data-act="teunlock">Freischalten</button>
+  <button class="btn grey" data-act="menu">Zurück zum Menü</button>
+</div>
+
+<div id="settings" class="screen dim scroll">
+  <h2>Einstellungen</h2>
+  <div class="card"><h3>Ton &amp; Vibration</h3>
+    <div class="row"><label>Musik</label><button class="tog" id="musOn"></button><input type="range" id="musVol" min="0" max="100"><span class="val" id="musVal"></span></div>
+    <div class="row"><label>Effekte</label><button class="tog" id="sfxOn"></button><input type="range" id="sfxVol" min="0" max="100"><span class="val" id="sfxVal"></span></div>
+    <div class="row"><label>Vibration</label><button class="tog" id="vibOn"></button></div>
+  </div>
+  <div class="card"><h3>Steuerung</h3>
+    <div class="row"><label>Lenken</label><div class="seg" id="ctrlSeg">
+      <button data-c="auto">Auto</button><button data-c="tilt">Neigen</button><button data-c="touch">Touch</button></div></div>
+    <div class="row"><label>Neigung</label><input type="range" id="sens" min="40" max="200"><span class="val" id="sensVal"></span></div>
+    <div class="row"><label>Umkehren</label><button class="tog" id="inv"></button></div>
+    <div class="small" id="sensorInfo"></div>
+  </div>
+  <button class="btn" data-act="back">Zurück</button>
+</div>
+
+<div id="confirm" class="dialog"><div class="card"><h3 id="cfTitle"></h3><p id="cfText"></p>
+  <div class="acts"><button class="btn grey" id="cfNo">Abbrechen</button><button class="btn" id="cfYes">OK</button></div></div></div>
+<div id="exitAsk" class="dialog"><div class="card"><h3>Spiel beenden?</h3><p>Zum Beenden nochmal <b>Zurück</b> drücken.</p>
+  <div class="acts"><button class="btn green" id="exitStay">Bleiben</button></div></div></div>
+<div id="flash" style="position:fixed;inset:0;background:#ff3030;opacity:0;pointer-events:none;transition:opacity .35s ease-out;z-index:5"></div>
+<button id="shootBtn" aria-label="Schießen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2l4 7h-3v6h-2V9H8z"/><circle cx="12" cy="19" r="3"/></svg></button>
+<div id="toast"></div>
+<div id="loading">Lädt …</div>
+<div id="err"></div>
+
+<script>
+/*@@BUNDLE@@*/
+</script>
+</body>
+</html>

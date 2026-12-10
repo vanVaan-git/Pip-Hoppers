@@ -1,0 +1,6 @@
+# private signing key of the Android app – never commit
+tools/android/signing_key.pem
+tools/android/signing_cert.der
+build/
+*.apk
+__pycache__/

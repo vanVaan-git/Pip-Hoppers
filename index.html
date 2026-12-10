@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5fb4ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pip Hopper">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Pip Hopper</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#5fb4ff;font-family:system-ui,-apple-system,Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;color:#fff}
+  canvas{position:fixed;inset:0;display:block;width:100vw;height:100vh}
+  .screen{position:fixed;inset:0;display:flex;opacity:0;visibility:hidden;pointer-events:none;transform:scale(.97);
+    transition:opacity .2s ease-out,transform .2s ease-out,visibility 0s linear .2s;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 20px)}
+  .screen.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .2s ease-out,transform .2s ease-out}
+  .dim{background:rgba(8,18,45,.6)}
+  .scroll{justify-content:flex-start;overflow-y:auto;touch-action:pan-y;gap:10px}
+  .title{font-weight:900;font-size:64px;line-height:.92;text-align:center;letter-spacing:1px;
+    -webkit-text-stroke:3px rgba(10,30,70,.55);paint-order:stroke fill;margin-bottom:4px}
+  .title .a{color:#ffd23a}.title .b{color:#ff8a2a}
+  h2{margin:0 0 4px;font-size:32px;font-weight:900;text-align:center;-webkit-text-stroke:2px rgba(10,30,70,.5);paint-order:stroke fill}
+  .btn{width:min(78vw,300px);padding:15px 10px;border:0;border-radius:18px;font:800 21px system-ui,Roboto,sans-serif;color:#fff;
+    background:linear-gradient(#ffa64d,#ff7a1a);box-shadow:0 5px 0 #c2540c,0 8px 18px rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .btn{transition:transform 90ms ease-out}
+  .btn:active,.pressed{transform:scale(.93) translateY(2px)}
+  .btn.big{padding:20px 10px;font-size:27px;border-radius:22px}
+  .row2{display:flex;gap:12px;width:min(78vw,300px)}
+  .btn.sec{flex:1;width:auto;padding:12px 6px;font-size:16px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .btn.sec svg{width:24px;height:24px}
+  .btn.blue{background:linear-gradient(#5fb8ff,#2f8fe0);box-shadow:0 5px 0 #1d5fa8,0 8px 18px rgba(0,0,0,.25)}
+  .btn.green{background:linear-gradient(#6ad67f,#3fb25a);box-shadow:0 5px 0 #26803c,0 8px 18px rgba(0,0,0,.25)}
+  .btn.purple{background:linear-gradient(#a98bff,#7a4fd6);box-shadow:0 5px 0 #5130a3,0 8px 18px rgba(0,0,0,.25)}
+  .btn.grey{background:linear-gradient(#8d99ad,#66728a);box-shadow:0 5px 0 #475166,0 8px 18px rgba(0,0,0,.25)}
+  .btn[disabled]{filter:grayscale(.8);opacity:.6}
+  .best{font-weight:800;font-size:20px;color:#ffd23a;-webkit-text-stroke:1.5px rgba(10,30,70,.5);paint-order:stroke fill}
+  .hint{font-size:15px;opacity:.95;text-align:center;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .coinpill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px;border-radius:999px;background:rgba(10,25,60,.45);
+    font-weight:900;font-size:19px;color:#ffe27a}
+  .coinpill img{width:24px;height:24px}
+  .coinpill.bump{animation:bump .45s}
+  @keyframes bump{30%{transform:scale(1.35)}}
+  /* HUD */
+  #hud{position:fixed;left:0;right:0;top:0;display:none;align-items:flex-start;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 8px) 12px 10px 14px;background:linear-gradient(rgba(10,25,60,.38),rgba(10,25,60,0));pointer-events:none}
+  #hud.on{display:flex}
+  #score{font-weight:900;font-size:30px;line-height:1;-webkit-text-stroke:2px rgba(10,30,70,.55);paint-order:stroke fill}
+  #height{font-weight:800;font-size:15px;opacity:.95;margin-top:3px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  #hudR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  #hudRow{display:flex;align-items:center;gap:8px}
+  #hudBest{font-weight:800;font-size:14px;color:#ffd23a;-webkit-text-stroke:1px rgba(10,30,70,.5);paint-order:stroke fill}
+  #pauseBtn{pointer-events:auto;width:52px;height:52px;border-radius:14px;border:0;background:rgba(255,255,255,.88);
+    box-shadow:0 3px 0 rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;gap:6px}
+  #pauseBtn i{display:block;width:7px;height:19px;border-radius:2px;background:#2f4a7a}
+  #testBadge{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);display:none;white-space:nowrap;
+    background:rgba(122,79,214,.9);border-radius:12px;padding:6px 12px;font-weight:800;font-size:14px;text-align:center;pointer-events:none;min-width:170px}
+  #testBadge.on{display:block}
+  #testBar{height:6px;border-radius:3px;background:rgba(255,255,255,.3);margin-top:4px;overflow:hidden}
+  #testBar i{display:block;height:100%;width:0;background:#ffe27a}
+  /* cards */
+  .card{width:min(94vw,440px);background:rgba(255,255,255,.95);color:#22355c;border-radius:20px;padding:14px 16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .card h3{margin:0 0 10px;font-size:18px}
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .row label{flex:0 0 76px;font-weight:700;font-size:15px}
+  .row input[type=range]{flex:1;min-width:0;width:40px;height:48px;-webkit-appearance:none;appearance:none;background:transparent}
+  .row input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#d5deea}
+  .row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:15px;margin-top:-11px;
+    background:#ff8a2a;border:3px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.3)}
+  .tog{flex:0 0 64px;height:48px;border-radius:24px;transition:transform 90ms;border:0;font:800 14px system-ui,Roboto,sans-serif;color:#fff;background:#9aa5b8}
+  .tog.on{background:#3fb25a}
+  .tog:active,.bt button:active,.qt:active{transform:scale(.92)}
+  .val{flex:0 0 46px;text-align:right;font-weight:700;font-size:14px}
+  .small{font-size:14px;color:#5a6a88}
+  /* characters */
+  .chars{display:flex;flex-direction:column;gap:10px;width:min(94vw,440px)}
+  .ch{display:flex;gap:12px;background:rgba(255,255,255,.95);color:#22355c;border-radius:18px;padding:10px 12px;border:3px solid transparent;
+    box-shadow:0 4px 12px rgba(0,0,0,.15)}
+  .ch.sel{border-color:#3fb25a;background:#f0fff2}
+  .ch.locked .pv{filter:saturate(.55) brightness(.92)}
+  .pv{flex:0 0 76px;height:76px;border-radius:14px;background:linear-gradient(#bfe3ff,#e8f6ff);display:flex;align-items:center;justify-content:center;position:relative}
+  .pv img{width:66px;height:66px}
+  .pv .lock{position:absolute;right:-4px;bottom:-4px;width:26px;height:26px;border-radius:13px;background:#66728a;color:#fff;
+    font-size:14px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+  .ci{flex:1;min-width:0}
+  .ci b{font-size:16px;display:block}
+  .pj{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;margin:3px 0;color:#3b4d72}
+  .pj img{width:18px;height:18px;object-fit:contain}
+  .ds{font-size:13.5px;color:#5a6a88;line-height:1.3}
+  .st{display:inline-block;margin-top:6px;font-size:13px;font-weight:800;padding:3px 9px;border-radius:999px;color:#fff}
+  .st.s{background:#3fb25a}.st.u{background:#2f8fe0}.st.l{background:#8d99ad}
+  .bt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .bt{gap:8px!important}
+  .bt button{min-height:48px;min-width:96px;transition:transform 90ms;border:0;border-radius:14px;padding:10px 14px;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:#2f8fe0}
+  .bt button.o{background:#ff8a2a}.bt button.p{background:#7a4fd6}
+  .bt button[disabled]{background:#b9c2d0}
+  #score.pop{animation:pop .35s ease-out}
+  @keyframes pop{30%{transform:scale(1.3);color:#ffe27a}}
+  .dialog{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(8,18,45,.55);
+    opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility 0s linear .18s}
+  .dialog.on{opacity:1;visibility:visible;transition:opacity .18s ease-out}
+  .dialog .card{text-align:center;transform:scale(.94);transition:transform .18s ease-out}
+  .dialog.on .card{transform:none}
+  .dialog .card p{margin:4px 0 14px;font-size:16px;font-weight:600}
+  .dialog .acts{display:flex;gap:10px;justify-content:center}
+  .dialog .acts .btn{width:auto;flex:1;font-size:18px;padding:13px 8px}
+  .quick{display:flex;gap:14px;margin-top:4px}
+  .qt{width:120px;min-height:56px;border:0;border-radius:16px;font:800 15px system-ui,Roboto,sans-serif;color:#fff;background:#66728a;
+    display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 90ms}
+  .qt.on{background:#3fb25a}
+  .qt svg{width:22px;height:22px}
+  #shootBtn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);width:84px;height:84px;
+    border-radius:42px;border:4px solid rgba(255,255,255,.9);background:radial-gradient(circle at 40% 35%,#ffb35c,#ff7a1a);
+    box-shadow:0 6px 16px rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;z-index:4;opacity:.92}
+  #shootBtn.on{display:flex}
+  #shootBtn.down{transform:translateX(-50%) scale(.9)}
+  #shootBtn svg{width:40px;height:40px}
+  .seg{display:flex;flex:1;gap:6px}
+  .seg button{flex:1;min-height:48px;border:0;border-radius:14px;background:#e3e9f2;color:#22355c;font:800 14px system-ui,Roboto,sans-serif}
+  .seg button.on{background:#ff8a2a;color:#fff}
+  #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 30px);transform:translateX(-50%) translateY(30px);opacity:0;
+    background:rgba(20,30,55,.92);padding:12px 18px;border-radius:14px;font-weight:800;transition:all .25s;pointer-events:none;z-index:50;text-align:center}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;background:#5fb4ff;z-index:60}
+  #err{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;display:none;background:#b00020;color:#fff;font:12px/1.35 monospace;
+    padding:10px;border-radius:10px;white-space:pre-wrap;max-height:40vh;overflow:auto}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div><div id="score">0</div><div id="height">0 m</div></div>
+  <div id="hudR">
+    <div id="hudRow"><span class="coinpill" id="hudCoins"><img class="coinimg" alt=""><span>0</span></span>
+      <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button></div>
+    <div id="hudBest"></div>
+  </div>
+</div>
+<div id="testBadge"><div id="testName">TESTLAUF</div><div id="testTxt" style="font-size:13px;opacity:.95">0 / 2000 m</div><div id="testBar"><i></i></div></div>
+
+<div id="menu" class="screen" style="justify-content:flex-start;gap:12px">
+  <div style="height:3vh"></div>
+  <div class="title"><span class="a">PIP</span><br><span class="b">HOPPER</span></div>
+  <span class="coinpill" id="menuCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div id="stage" style="flex:1;min-height:120px;width:10px"></div>
+  <div class="best" id="menuBest"></div>
+  <button class="btn big" data-act="play">Spielen</button>
+  <div class="row2">
+    <button class="btn purple sec" data-act="chars"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c.8-4.6 4.3-7 8.5-7s7.7 2.4 8.5 7z"/></svg>Charaktere</button>
+    <button class="btn blue sec" data-act="settings"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10.3 2h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9L2 13.7v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>Einstellungen</button>
+  </div>
+  <div class="hint" id="menuHint">Handy neigen zum Lenken · Tippen zum Schießen</div>
+</div>
+
+<div id="chars" class="screen dim scroll">
+  <h2>Charaktere</h2>
+  <span class="coinpill" id="charsCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div class="hint">Alle 500 m gibt es eine Münze · 10 Münzen schalten einen Charakter frei</div>
+  <div class="chars" id="charList"></div>
+  <button class="btn" data-act="back">Zurück</button>
+</div>
+
+<div id="pause" class="screen dim">
+  <h2>Pause</h2>
+  <button class="btn green" data-act="resume">Weiter</button>
+  <button class="btn" data-act="restart">Neu starten</button>
+  <button class="btn blue" data-act="settings">Einstellungen</button>
+  <button class="btn grey" data-act="menu">Hauptmenü</button>
+  <div class="quick">
+    <button class="qt" id="qMus"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 4l11-2v13.5a3 3 0 1 1-2-2.8V6.4L11 7.6v9.9a3 3 0 1 1-2-2.8z"/></svg><span>Musik</span></button>
+    <button class="qt" id="qSfx"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Effekte</span></button>
+  </div>
+</div>
+
+<div id="over" class="screen dim">
+  <h2 style="color:#ff6a4a">Abgestürzt!</h2>
+  <div class="hint" style="font-size:18px">Punkte</div>
+  <div id="overScore" style="font-size:58px;font-weight:900;-webkit-text-stroke:2px rgba(10,30,70,.5);paint-order:stroke fill">0</div>
+  <div class="hint" id="overHeight"></div>
+  <div class="best" id="overBest"></div>
+  <div id="overNew" style="font-weight:900;font-size:24px;color:#7dff9a;display:none">Neuer Rekord!</div>
+  <span class="coinpill" id="overCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <div style="height:6px"></div>
+  <button class="btn" data-act="restart">Nochmal</button>
+  <button class="btn grey" data-act="menu">Hauptmenü</button>
+</div>
+
+<div id="testend" class="screen dim">
+  <h2 id="teTitle">Testlimit von 2000 m erreicht!</h2>
+  <img id="teImg" alt="" style="width:96px;height:96px">
+  <div class="hint" id="teName" style="font-size:18px"></div>
+  <div class="hint" id="teHeight"></div>
+  <div class="hint" style="font-size:13px;opacity:.85">Testläufe bringen keine Münzen und zählen nicht für den Rekord.</div>
+  <span class="coinpill" id="teCoins"><img class="coinimg" alt=""><span>0</span></span>
+  <button class="btn purple" data-act="retest">Nochmal testen</button>
+  <button class="btn" id="teUnlock" data-act="teunlock">Freischalten</button>
+  <button class="btn grey" data-act="menu">Zurück zum Menü</button>
+</div>
+
+<div id="settings" class="screen dim scroll">
+  <h2>Einstellungen</h2>
+  <div class="card"><h3>Ton &amp; Vibration</h3>
+    <div class="row"><label>Musik</label><button class="tog" id="musOn"></button><input type="range" id="musVol" min="0" max="100"><span class="val" id="musVal"></span></div>
+    <div class="row"><label>Effekte</label><button class="tog" id="sfxOn"></button><input type="range" id="sfxVol" min="0" max="100"><span class="val" id="sfxVal"></span></div>
+    <div class="row"><label>Vibration</label><button class="tog" id="vibOn"></button></div>
+  </div>
+  <div class="card"><h3>Steuerung</h3>
+    <div class="row"><label>Lenken</label><div class="seg" id="ctrlSeg">
+      <button data-c="auto">Auto</button><button data-c="tilt">Neigen</button><button data-c="touch">Touch</button></div></div>
+    <div class="row"><label>Neigung</label><input type="range" id="sens" min="40" max="200"><span class="val" id="sensVal"></span></div>
+    <div class="row"><label>Umkehren</label><button class="tog" id="inv"></button></div>
+    <div class="small" id="sensorInfo"></div>
+  </div>
+  <button class="btn" data-act="back">Zurück</button>
+</div>
+
+<div id="confirm" class="dialog"><div class="card"><h3 id="cfTitle"></h3><p id="cfText"></p>
+  <div class="acts"><button class="btn grey" id="cfNo">Abbrechen</button><button class="btn" id="cfYes">OK</button></div></div></div>
+<div id="exitAsk" class="dialog"><div class="card"><h3>Spiel beenden?</h3><p>Zum Beenden nochmal <b>Zurück</b> drücken.</p>
+  <div class="acts"><button class="btn green" id="exitStay">Bleiben</button></div></div></div>
+<div id="flash" style="position:fixed;inset:0;background:#ff3030;opacity:0;pointer-events:none;transition:opacity .35s ease-out;z-index:5"></div>
+<button id="shootBtn" aria-label="Schießen"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2l4 7h-3v6h-2V9H8z"/><circle cx="12" cy="19" r="3"/></svg></button>
+<div id="toast"></div>
+<div id="loading">Lädt …</div>
+<div id="err"></div>
+
+<script>
+(function(){
+"use strict";
+const GFX_DATA = {"char_eichhoernchen": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPHBhdGggZD0iTTIyIDUyIEMzIDUyIDAgMzAgOCAxOCBDMTMgOSAyNyA4IDI3IDE5IEMyNyAyNiAxOCAyNiAxOCAzMyBDMTggNDIgMjcgNDUgMjIgNTIgWiIgZmlsbD0iI2I1NjUyYiIgc3Ryb2tlPSIjOGE0YTFjIiBzdHJva2Utd2lkdGg9IjEuNSIvPgo8cGF0aCBkPSJNMTAgMjIgQzEzIDE1IDIxIDE0IDIyIDIwIE05IDMyIEMxMCA0MCAxNSA0NSAxOCA0OCIgc3Ryb2tlPSIjZTNhNDZhIiBzdHJva2Utd2lkdGg9IjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxyZWN0IHg9IjE3IiB5PSIzMCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjE3IiByeD0iNCIgZmlsbD0iIzNmN2EzYSIgc3Ryb2tlPSIjMmM1NjI5IiBzdHJva2Utd2lkdGg9IjEuNSIvPgo8cmVjdCB4PSIxOSIgeT0iMzUiIHdpZHRoPSI5IiBoZWlnaHQ9IjUiIHJ4PSIxLjUiIGZpbGw9IiM1Njk5NGYiLz4KPGVsbGlwc2UgY3g9IjMwIiBjeT0iNTciIHJ4PSI2IiByeT0iMyIgZmlsbD0iIzhhNGExYyIvPjxlbGxpcHNlIGN4PSI0MiIgY3k9IjU3IiByeD0iNiIgcnk9IjMiIGZpbGw9IiM4YTRhMWMiLz4KPGVsbGlwc2UgY3g9IjM2IiBjeT0iNDMiIHJ4PSIxMiIgcnk9IjEzIiBmaWxsPSIjYzg3NDNhIi8+CjxlbGxpcHNlIGN4PSIzOSIgY3k9IjQ2IiByeD0iNyIgcnk9IjguNSIgZmlsbD0iI2YzZDJhOCIvPgo8cGF0aCBkPSJNMjcgMzIgTDQxIDUzIiBzdHJva2U9IiMyYzU2MjkiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxlbGxpcHNlIGN4PSI0OCIgY3k9IjQ0IiByeD0iNCIgcnk9IjMiIGZpbGw9IiNjODc0M2EiLz4KPHBhdGggZD0iTTMzIDE2IEwzMSA0IEwzOSAxMiBaIiBmaWxsPSIjYzg3NDNhIiBzdHJva2U9IiM4YTRhMWMiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIGQ9Ik0zMy41IDEzIEwzMyA4IEwzNi41IDEyIFoiIGZpbGw9IiNmMGE5YTAiLz4KPHBhdGggZD0iTTQzIDEyIEw0NyAyIEw1MCAxMyBaIiBmaWxsPSIjYzg3NDNhIiBzdHJva2U9IiM4YTRhMWMiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIGQ9Ik00NS41IDExIEw0NyA2IEw0OC41IDExLjUgWiIgZmlsbD0iI2YwYTlhMCIvPgo8Y2lyY2xlIGN4PSI0MSIgY3k9IjI0IiByPSIxMiIgZmlsbD0iI2M4NzQzYSIvPgo8cGF0aCBkPSJNMjkgMTggUTQxIDExIDUzIDE4IEw1MyAyMi41IFE0MSAxNS41IDI5IDIyLjUgWiIgZmlsbD0iI2UwMzg0YSIvPgo8cGF0aCBkPSJNMzAgMjAgTDIxIDE0IEwyMyAyMyBaIE0zMCAyMSBMMjIgMjUgTDI3IDI4IFoiIGZpbGw9IiNlMDM4NGEiLz4KPGVsbGlwc2UgY3g9IjUwIiBjeT0iMjkiIHJ4PSI2IiByeT0iNC41IiBmaWxsPSIjZjNkMmE4Ii8+CjxjaXJjbGUgY3g9IjQ2IiBjeT0iMjQiIHI9IjMuMyIgZmlsbD0iIzJhMWExMCIvPjxjaXJjbGUgY3g9IjQ3IiBjeT0iMjMiIHI9IjEuMSIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSI1NSIgY3k9IjI3LjUiIHI9IjIiIGZpbGw9IiMzYTIyMTQiLz4KPHJlY3QgeD0iNDkiIHk9IjMyIiB3aWR0aD0iMyIgaGVpZ2h0PSIzLjIiIHJ4PSIuNiIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSI0MiIgY3k9IjMwIiByPSIyLjIiIGZpbGw9IiNlODhiNmEiIG9wYWNpdHk9Ii42Ii8+Cjwvc3ZnPgo=", "char_gummibaer_apfel": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJqIiBjeD0iLjM1IiBjeT0iLjMiIHI9Ii44Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNiNmYyN2EiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0ZmJmMmEiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPHBhdGggZD0iTTIyIDI4IFE4IDQwIDEyIDU2IEwyNCA1MCBaIiBmaWxsPSIjZmZjYzMzIiBzdHJva2U9IiNkOWE1MTQiIHN0cm9rZS13aWR0aD0iMS4yIi8+CjxnIGZpbGw9InVybCgjaikiIG9wYWNpdHk9Ii45NCIgc3Ryb2tlPSIjMmY4YTE0IiBzdHJva2Utd2lkdGg9IjEiPgo8ZWxsaXBzZSBjeD0iMjUiIGN5PSI1NiIgcng9IjciIHJ5PSI1Ii8+PGVsbGlwc2UgY3g9IjQwIiBjeT0iNTYiIHJ4PSI3IiByeT0iNSIvPgo8ZWxsaXBzZSBjeD0iMTgiIGN5PSIzOCIgcng9IjUiIHJ5PSI4IiB0cmFuc2Zvcm09InJvdGF0ZSgyNSAxOCAzOCkiLz48ZWxsaXBzZSBjeD0iNDgiIGN5PSIzNyIgcng9IjUiIHJ5PSI4IiB0cmFuc2Zvcm09InJvdGF0ZSgtMzAgNDggMzcpIi8+CjxlbGxpcHNlIGN4PSIzMiIgY3k9IjQzIiByeD0iMTQiIHJ5PSIxMyIvPgo8Y2lyY2xlIGN4PSIyNCIgY3k9IjEwIiByPSI1LjUiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjEwIiByPSI1LjUiLz4KPGVsbGlwc2UgY3g9IjMzIiBjeT0iMjEiIHJ4PSIxNCIgcnk9IjEyIi8+PC9nPgo8ZWxsaXBzZSBjeD0iNDEiIGN5PSIyNSIgcng9IjYuNSIgcnk9IjQuNSIgZmlsbD0iI2I2ZjI3YSIgb3BhY2l0eT0iLjkiLz4KPGVsbGlwc2UgY3g9IjQ1IiBjeT0iMjMuNSIgcng9IjIiIHJ5PSIxLjUiIGZpbGw9IiMzYTBhMTIiLz4KPGNpcmNsZSBjeD0iMzUiIGN5PSIxOCIgcj0iMi4yIiBmaWxsPSIjMmEwYTEwIi8+PGNpcmNsZSBjeD0iNDMiIGN5PSIxNyIgcj0iMi4yIiBmaWxsPSIjMmEwYTEwIi8+CjxjaXJjbGUgY3g9IjM1LjciIGN5PSIxNy4zIiByPSIuOCIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjQzLjciIGN5PSIxNi4zIiByPSIuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNMzkgMjggUTQyIDMwIDQ1IDI3LjUiIHN0cm9rZT0iIzNhMGExMiIgc3Ryb2tlLXdpZHRoPSIxLjIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNMzMgMzcgTDM1IDQxIEwzOSA0MS41IEwzNiA0NCBMMzcgNDggTDMzIDQ2IEwyOSA0OCBMMzAgNDQgTDI3IDQxLjUgTDMxIDQxIFoiIGZpbGw9IiNmZmNjMzMiIHN0cm9rZT0iI2Q5YTUxNCIgc3Ryb2tlLXdpZHRoPSIuOCIvPgo8ZWxsaXBzZSBjeD0iMjUiIGN5PSIxNSIgcng9IjQiIHJ5PSIyLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii41NSIgdHJhbnNmb3JtPSJyb3RhdGUoLTMwIDI1IDE1KSIvPgo8ZWxsaXBzZSBjeD0iMjQiIGN5PSIzOCIgcng9IjMiIHJ5PSI1IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuMzUiLz4KPC9zdmc+Cg==", "char_gummibaer_kirsche": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJqIiBjeD0iLjM1IiBjeT0iLjMiIHI9Ii44Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZjdhOGEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkNzE5MmYiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPHBhdGggZD0iTTIyIDI4IFE4IDQwIDEyIDU2IEwyNCA1MCBaIiBmaWxsPSIjZmZjYzMzIiBzdHJva2U9IiNkOWE1MTQiIHN0cm9rZS13aWR0aD0iMS4yIi8+CjxnIGZpbGw9InVybCgjaikiIG9wYWNpdHk9Ii45NCIgc3Ryb2tlPSIjOWUwZjIwIiBzdHJva2Utd2lkdGg9IjEiPgo8ZWxsaXBzZSBjeD0iMjUiIGN5PSI1NiIgcng9IjciIHJ5PSI1Ii8+PGVsbGlwc2UgY3g9IjQwIiBjeT0iNTYiIHJ4PSI3IiByeT0iNSIvPgo8ZWxsaXBzZSBjeD0iMTgiIGN5PSIzOCIgcng9IjUiIHJ5PSI4IiB0cmFuc2Zvcm09InJvdGF0ZSgyNSAxOCAzOCkiLz48ZWxsaXBzZSBjeD0iNDgiIGN5PSIzNyIgcng9IjUiIHJ5PSI4IiB0cmFuc2Zvcm09InJvdGF0ZSgtMzAgNDggMzcpIi8+CjxlbGxpcHNlIGN4PSIzMiIgY3k9IjQzIiByeD0iMTQiIHJ5PSIxMyIvPgo8Y2lyY2xlIGN4PSIyNCIgY3k9IjEwIiByPSI1LjUiLz48Y2lyY2xlIGN4PSI0MiIgY3k9IjEwIiByPSI1LjUiLz4KPGVsbGlwc2UgY3g9IjMzIiBjeT0iMjEiIHJ4PSIxNCIgcnk9IjEyIi8+PC9nPgo8ZWxsaXBzZSBjeD0iNDEiIGN5PSIyNSIgcng9IjYuNSIgcnk9IjQuNSIgZmlsbD0iI2ZmN2E4YSIgb3BhY2l0eT0iLjkiLz4KPGVsbGlwc2UgY3g9IjQ1IiBjeT0iMjMuNSIgcng9IjIiIHJ5PSIxLjUiIGZpbGw9IiMzYTBhMTIiLz4KPGNpcmNsZSBjeD0iMzUiIGN5PSIxOCIgcj0iMi4yIiBmaWxsPSIjMmEwYTEwIi8+PGNpcmNsZSBjeD0iNDMiIGN5PSIxNyIgcj0iMi4yIiBmaWxsPSIjMmEwYTEwIi8+CjxjaXJjbGUgY3g9IjM1LjciIGN5PSIxNy4zIiByPSIuOCIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjQzLjciIGN5PSIxNi4zIiByPSIuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNMzkgMjggUTQyIDMwIDQ1IDI3LjUiIHN0cm9rZT0iIzNhMGExMiIgc3Ryb2tlLXdpZHRoPSIxLjIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNMzMgMzcgTDM1IDQxIEwzOSA0MS41IEwzNiA0NCBMMzcgNDggTDMzIDQ2IEwyOSA0OCBMMzAgNDQgTDI3IDQxLjUgTDMxIDQxIFoiIGZpbGw9IiNmZmNjMzMiIHN0cm9rZT0iI2Q5YTUxNCIgc3Ryb2tlLXdpZHRoPSIuOCIvPgo8ZWxsaXBzZSBjeD0iMjUiIGN5PSIxNSIgcng9IjQiIHJ5PSIyLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii41NSIgdHJhbnNmb3JtPSJyb3RhdGUoLTMwIDI1IDE1KSIvPgo8ZWxsaXBzZSBjeD0iMjQiIGN5PSIzOCIgcng9IjMiIHJ5PSI1IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuMzUiLz4KPC9zdmc+Cg==", "char_pilzmagier": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJnIiBjeD0iLjUiIGN5PSIuNSIgcj0iLjUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPjxzdG9wIG9mZnNldD0iLjU1IiBzdG9wLWNvbG9yPSIjZmZmYmUwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZmNmE4IiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPHBhdGggZD0iTTEzIDYwIEwyMCAyMiIgc3Ryb2tlPSIjOGE1YTJiIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxjaXJjbGUgY3g9IjIwIiBjeT0iMTkiIHI9IjgiIGZpbGw9IiM5ZmZmZDgiIG9wYWNpdHk9Ii4zNSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMTkiIHI9IjQuMiIgZmlsbD0iI2M5ZmZmMCIgc3Ryb2tlPSIjNWZkNmIwIiBzdHJva2Utd2lkdGg9IjEiLz4KPGVsbGlwc2UgY3g9IjMwIiBjeT0iNTkiIHJ4PSI2IiByeT0iMyIgZmlsbD0iIzdhNGEyYSIvPjxlbGxpcHNlIGN4PSI0MiIgY3k9IjU5IiByeD0iNiIgcnk9IjMiIGZpbGw9IiM3YTRhMmEiLz4KPHBhdGggZD0iTTI1IDMyIFEyMiA0OCAyNiA1NyBMNDYgNTcgUTUwIDQ4IDQ3IDMyIFoiIGZpbGw9IiNmNGVhZDciIHN0cm9rZT0iI2M5Yjg5NCIgc3Ryb2tlLXdpZHRoPSIxLjIiLz4KPGNpcmNsZSBjeD0iMjEiIGN5PSI0MiIgcj0iNCIgZmlsbD0iI2Y0ZWFkNyIgc3Ryb2tlPSIjYzliODk0IiBzdHJva2Utd2lkdGg9IjEiLz4KPHBhdGggZD0iTTMwIDQ2IFEzNiA1OCA0NCA0NiBRNDEgNTIgMzcgNTEgUTMzIDUyIDMwIDQ2IFoiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iI2Q2ZDZkNiIgc3Ryb2tlLXdpZHRoPSIuOCIvPgo8ZWxsaXBzZSBjeD0iMzgiIGN5PSIzOSIgcng9IjEuOCIgcnk9IjIuNiIgZmlsbD0iIzJhMWExMCIvPjxlbGxpcHNlIGN4PSI0NCIgY3k9IjM5IiByeD0iMS44IiByeT0iMi42IiBmaWxsPSIjMmExYTEwIi8+CjxjaXJjbGUgY3g9IjM1IiBjeT0iNDMiIHI9IjIiIGZpbGw9IiNmNGEwYTAiIG9wYWNpdHk9Ii43Ii8+PGNpcmNsZSBjeD0iNDciIGN5PSI0MyIgcj0iMiIgZmlsbD0iI2Y0YTBhMCIgb3BhY2l0eT0iLjciLz4KPHBhdGggZD0iTTM5IDQ0IFE0MSA0NiA0MyA0NCIgc3Ryb2tlPSIjMmExYTEwIiBzdHJva2Utd2lkdGg9IjEuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik02IDMyIFE4IDQgMzQgNCBRNjAgNCA2MiAzMiBRMzQgMzkgNiAzMiBaIiBmaWxsPSIjZTAyNjJmIiBzdHJva2U9IiNhMzE1MWMiIHN0cm9rZS13aWR0aD0iMS44Ii8+CjxwYXRoIGQ9Ik0xNCAyMiBRMjAgMTAgMzIgOCIgc3Ryb2tlPSIjZmY3YTdmIiBzdHJva2Utd2lkdGg9IjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIuNyIvPgo8Zz48Y2lyY2xlIGN4PSIyMiIgY3k9IjE4IiByPSI2IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMjIiIGN5PSIxOCIgcj0iMyIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjEyIiByPSI2IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMzgiIGN5PSIxMiIgcj0iMy4yIiBmaWxsPSIjZmZmIi8+CjxjaXJjbGUgY3g9IjUwIiBjeT0iMjIiIHI9IjUuNSIgZmlsbD0idXJsKCNnKSIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMjIiIHI9IjIuOCIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSIzMyIgY3k9IjI2IiByPSI1IiBmaWxsPSJ1cmwoI2cpIi8+PGNpcmNsZSBjeD0iMzMiIGN5PSIyNiIgcj0iMi40IiBmaWxsPSIjZmZmIi8+CjxjaXJjbGUgY3g9IjEzIiBjeT0iMjgiIHI9IjQiIGZpbGw9InVybCgjZykiLz48Y2lyY2xlIGN4PSIxMyIgY3k9IjI4IiByPSIxLjgiIGZpbGw9IiNmZmYiLz48L2c+Cjwvc3ZnPgo=", "char_robohund": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPHBhdGggZD0iTTE1IDM4IEw2IDI4IiBzdHJva2U9IiM4ZmEzYjgiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjI3IiByPSIzIiBmaWxsPSIjMmY4ZmUwIi8+CjxnIGZpbGw9IiM4ZmEzYjgiPjxyZWN0IHg9IjE3IiB5PSI0NiIgd2lkdGg9IjYiIGhlaWdodD0iMTEiIHJ4PSIyIi8+PHJlY3QgeD0iMjciIHk9IjQ2IiB3aWR0aD0iNiIgaGVpZ2h0PSIxMSIgcng9IjIiLz4KPHJlY3QgeD0iMzgiIHk9IjQ2IiB3aWR0aD0iNiIgaGVpZ2h0PSIxMSIgcng9IjIiLz48cmVjdCB4PSI0NyIgeT0iNDYiIHdpZHRoPSI2IiBoZWlnaHQ9IjExIiByeD0iMiIvPjwvZz4KPGcgZmlsbD0iIzJmOGZlMCI+PHJlY3QgeD0iMTYiIHk9IjU1IiB3aWR0aD0iOCIgaGVpZ2h0PSI0IiByeD0iMiIvPjxyZWN0IHg9IjI2IiB5PSI1NSIgd2lkdGg9IjgiIGhlaWdodD0iNCIgcng9IjIiLz4KPHJlY3QgeD0iMzciIHk9IjU1IiB3aWR0aD0iOCIgaGVpZ2h0PSI0IiByeD0iMiIvPjxyZWN0IHg9IjQ2IiB5PSI1NSIgd2lkdGg9IjgiIGhlaWdodD0iNCIgcng9IjIiLz48L2c+CjxyZWN0IHg9IjEzIiB5PSIzMiIgd2lkdGg9IjQyIiBoZWlnaHQ9IjE4IiByeD0iOCIgZmlsbD0iI2VlZjNmOCIgc3Ryb2tlPSIjOGZhM2I4IiBzdHJva2Utd2lkdGg9IjEuNSIvPgo8cmVjdCB4PSIyMCIgeT0iMzYiIHdpZHRoPSIyMCIgaGVpZ2h0PSI1IiByeD0iMi41IiBmaWxsPSIjMmY4ZmUwIi8+CjxjaXJjbGUgY3g9IjQ3IiBjeT0iNDEiIHI9IjIuNSIgZmlsbD0iIzM5ZTZmZiIvPgo8cGF0aCBkPSJNNDEgMTUgTDM5IDQiIHN0cm9rZT0iIzhmYTNiOCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSIzOSIgY3k9IjMuNSIgcj0iMi44IiBmaWxsPSIjZmY0ZDZkIi8+CjxwYXRoIGQ9Ik0zNiAxNiBMMzMgNiBMNDIgMTMgWiIgZmlsbD0iIzJmOGZlMCIvPgo8cmVjdCB4PSIzNCIgeT0iMTMiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyMSIgcng9IjciIGZpbGw9IiNlZWYzZjgiIHN0cm9rZT0iIzhmYTNiOCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KPHJlY3QgeD0iNTIiIHk9IjIzIiB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIHJ4PSIzIiBmaWxsPSIjZDVlMWVjIiBzdHJva2U9IiM4ZmEzYjgiIHN0cm9rZS13aWR0aD0iMS4yIi8+CjxyZWN0IHg9IjU4IiB5PSIyMy41IiB3aWR0aD0iNCIgaGVpZ2h0PSIzLjUiIHJ4PSIxLjUiIGZpbGw9IiMyNDMwM2QiLz4KPHJlY3QgeD0iNDEiIHk9IjE4IiB3aWR0aD0iMTIiIGhlaWdodD0iNyIgcng9IjMiIGZpbGw9IiMxYjJhM2EiLz4KPGNpcmNsZSBjeD0iNDUiIGN5PSIyMS41IiByPSIyLjIiIGZpbGw9IiMzOWU2ZmYiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjIxLjUiIHI9IjIuMiIgZmlsbD0iIzM5ZTZmZiIvPgo8Y2lyY2xlIGN4PSI0NSIgY3k9IjIxLjUiIHI9IjMuNSIgZmlsbD0iIzM5ZTZmZiIgb3BhY2l0eT0iLjI1Ii8+PGNpcmNsZSBjeD0iNTAiIGN5PSIyMS41IiByPSIzLjUiIGZpbGw9IiMzOWU2ZmYiIG9wYWNpdHk9Ii4yNSIvPgo8cGF0aCBkPSJNNTMgMzEgSDU4IiBzdHJva2U9IiM4ZmEzYjgiIHN0cm9rZS13aWR0aD0iMS4yIi8+Cjwvc3ZnPgo=", "coin": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNiIgaGVpZ2h0PSIyNiIgdmlld0JveD0iMCAwIDI2IDI2Ij4KPGNpcmNsZSBjeD0iMTMiIGN5PSIxMyIgcj0iMTIiIGZpbGw9IiNmZmQyM2EiIHN0cm9rZT0iI2M5OWEwYSIgc3Ryb2tlLXdpZHRoPSIxLjYiLz4KPGNpcmNsZSBjeD0iMTMiIGN5PSIxMyIgcj0iOC41IiBmaWxsPSIjZmZlMjdhIiBzdHJva2U9IiNlMGIyMWEiIHN0cm9rZS13aWR0aD0iMS4yIi8+CjxwYXRoIGQ9Ik0xMyA2LjUgTDE0LjkgMTAuOCBMMTkuNSAxMS4yIEwxNiAxNC4yIEwxNy4xIDE4LjggTDEzIDE2LjQgTDguOSAxOC44IEwxMCAxNC4yIEw2LjUgMTEuMiBMMTEuMSAxMC44IFoiIGZpbGw9IiNmNWI4MDAiIHN0cm9rZT0iI2M5OWEwYSIgc3Ryb2tlLXdpZHRoPSIuOCIvPgo8cGF0aCBkPSJNNiA4IFE4IDQuNSAxMiA0IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS42IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii44Ii8+PC9zdmc+Cg==", "enemy_blitz": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDE4IDM2Ij4KPHBhdGggZD0iTTExIDAgTDIgMTkgSDkgTDUgMzYgTDE3IDEzIEgxMCBMMTQgMCBaIiBmaWxsPSIjZmZlMTRhIiBzdHJva2U9IiNlMGE4MDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+Cg==", "enemy_gewitterwolke": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5MCIgaGVpZ2h0PSI2MCIgdmlld0JveD0iMCAwIDkwIDYwIj4KPHBhdGggZD0iTTE0IDUwIFEwIDUwIDIgMzggUTQgMjggMTYgMzAgUTE4IDEyIDM2IDE0IFE0NiAyIDYwIDEwIFE3NiA4IDc4IDI0IFE5MCAyNiA4OCAzOCBRODYgNTAgNzQgNTAgWiIgZmlsbD0iIzVkNjU3NyIgc3Ryb2tlPSIjM2Q0MzUyIiBzdHJva2Utd2lkdGg9IjIiLz4KPGNpcmNsZSBjeD0iMzQiIGN5PSIzMiIgcj0iNiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjU0IiBjeT0iMzIiIHI9IjYiIGZpbGw9IiNmZmYiLz4KPGNpcmNsZSBjeD0iMzUiIGN5PSIzNCIgcj0iMi44IiBmaWxsPSIjMWQxZjI2Ii8+PGNpcmNsZSBjeD0iNTMiIGN5PSIzNCIgcj0iMi44IiBmaWxsPSIjMWQxZjI2Ii8+CjxwYXRoIGQ9Ik0yNiAyMyBMMzggMjcgTTYyIDIzIEw1MCAyNyIgc3Ryb2tlPSIjMWQxZjI2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik0zNiA0NSBRNDQgNDAgNTIgNDUiIHN0cm9rZT0iIzFkMWYyNiIgc3Ryb2tlLXdpZHRoPSIyLjQiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNNzAgNDQgbC00IDggaDQgbC0zIDciIHN0cm9rZT0iI2ZmZTE0YSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PC9zdmc+Cg==", "enemy_hornisse": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDY0IDQ4Ij4KPGVsbGlwc2UgY3g9IjI2IiBjeT0iMTAiIHJ4PSIxMiIgcnk9IjgiIGZpbGw9IiNkZmY0ZmYiIG9wYWNpdHk9Ii44IiBzdHJva2U9IiM5ZmMzZDgiLz4KPGVsbGlwc2UgY3g9IjM4IiBjeT0iOSIgcng9IjEwIiByeT0iNyIgZmlsbD0iI2RmZjRmZiIgb3BhY2l0eT0iLjgiIHN0cm9rZT0iIzlmYzNkOCIvPgo8cGF0aCBkPSJNNiAyOCBMMCAzMCBMNiAzMiBaIiBmaWxsPSIjM2EyYTEwIi8+CjxlbGxpcHNlIGN4PSIyOCIgY3k9IjMwIiByeD0iMjIiIHJ5PSIxMyIgZmlsbD0iI2ZmYzIxYSIvPgo8cGF0aCBkPSJNMTYgMTggUTEzIDMwIDE2IDQyIE0yNiAxNyBRMjMgMzAgMjYgNDMgTTM2IDE4IFEzMyAzMCAzNiA0MiIgc3Ryb2tlPSIjMmEyMDEwIiBzdHJva2Utd2lkdGg9IjUiIGZpbGw9Im5vbmUiLz4KPGNpcmNsZSBjeD0iNTAiIGN5PSIyNyIgcj0iMTEiIGZpbGw9IiNmZmMyMWEiLz4KPGNpcmNsZSBjeD0iNTMiIGN5PSIyNCIgcj0iNC41IiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iNTQuNSIgY3k9IjI0LjUiIHI9IjIuMiIgZmlsbD0iIzJhMjAxMCIvPgo8cGF0aCBkPSJNNDcgMTggTDU3IDIxIiBzdHJva2U9IiMyYTIwMTAiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPHBhdGggZD0iTTUwIDM0IFE1NSAzMSA2MCAzNCIgc3Ryb2tlPSIjMmEyMDEwIiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiLz4KPHBhdGggZD0iTTUyIDE2IFE1NCA4IDYwIDciIHN0cm9rZT0iIzJhMjAxMCIgc3Ryb2tlLXdpZHRoPSIxLjgiIGZpbGw9Im5vbmUiLz48L3N2Zz4K", "enemy_panzerkaefer": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDU2IDQwIj4KPHBhdGggZD0iTTEyIDMyIEw2IDM5IE0yMiAzNCBMMTkgNDAgTTM0IDM0IEwzNyA0MCBNNDQgMzIgTDUwIDM5IiBzdHJva2U9IiMxZTJhMmUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik00IDMwIFE0IDQgMjggNCBRNTIgNCA1MiAzMCBaIiBmaWxsPSIjMWY4YThhIiBzdHJva2U9IiMxMjU2NTYiIHN0cm9rZS13aWR0aD0iMiIvPgo8cGF0aCBkPSJNMjggNSBWMzAgTTEwIDIwIFEyOCAxNCA0NiAyMCIgc3Ryb2tlPSIjMTI1NjU2IiBzdHJva2Utd2lkdGg9IjIiIGZpbGw9Im5vbmUiLz4KPGNpcmNsZSBjeD0iMTgiIGN5PSIxNCIgcj0iMi41IiBmaWxsPSIjOGZlM2UzIi8+PGNpcmNsZSBjeD0iMzgiIGN5PSIxNCIgcj0iMi41IiBmaWxsPSIjOGZlM2UzIi8+CjxlbGxpcHNlIGN4PSI1MCIgY3k9IjI4IiByeD0iNyIgcnk9IjYiIGZpbGw9IiMyYTNiNDAiLz4KPGNpcmNsZSBjeD0iNTIiIGN5PSIyNiIgcj0iMi40IiBmaWxsPSIjZmY1MDUwIi8+CjxwYXRoIGQ9Ik01NCAyMiBRNTggMTYgNTUgMTIiIHN0cm9rZT0iIzJhM2I0MCIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIi8+PC9zdmc+Cg==", "enemy_stachi": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgdmlld0JveD0iMCAwIDYwIDYwIj4KPGcgZmlsbD0iIzVhMjRjNyI+PHBhdGggZD0iTTMwIDMwIEw1OC4wIDMwLjAgTDQ3LjEgMzUuNyBaIi8+PHBhdGggZD0iTTMwIDMwIEw1OC4wIDMwLjAgTDQ3LjEgMjQuMyBaIi8+PHBhdGggZD0iTTMwIDMwIEw1Mi43IDQ2LjUgTDQwLjUgNDQuNiBaIi8+PHBhdGggZD0iTTMwIDMwIEw1Mi43IDQ2LjUgTDQ3LjIgMzUuNSBaIi8+PHBhdGggZD0iTTMwIDMwIEwzOC43IDU2LjYgTDI5LjkgNDguMCBaIi8+PHBhdGggZD0iTTMwIDMwIEwzOC43IDU2LjYgTDQwLjcgNDQuNSBaIi8+PHBhdGggZD0iTTMwIDMwIEwyMS4zIDU2LjYgTDE5LjMgNDQuNSBaIi8+PHBhdGggZD0iTTMwIDMwIEwyMS4zIDU2LjYgTDMwLjEgNDguMCBaIi8+PHBhdGggZD0iTTMwIDMwIEw3LjMgNDYuNSBMMTIuOCAzNS41IFoiLz48cGF0aCBkPSJNMzAgMzAgTDcuMyA0Ni41IEwxOS41IDQ0LjYgWiIvPjxwYXRoIGQ9Ik0zMCAzMCBMMi4wIDMwLjAgTDEyLjkgMjQuMyBaIi8+PHBhdGggZD0iTTMwIDMwIEwyLjAgMzAuMCBMMTIuOSAzNS43IFoiLz48cGF0aCBkPSJNMzAgMzAgTDcuMyAxMy41IEwxOS41IDE1LjQgWiIvPjxwYXRoIGQ9Ik0zMCAzMCBMNy4zIDEzLjUgTDEyLjggMjQuNSBaIi8+PHBhdGggZD0iTTMwIDMwIEwyMS4zIDMuNCBMMzAuMSAxMi4wIFoiLz48cGF0aCBkPSJNMzAgMzAgTDIxLjMgMy40IEwxOS4zIDE1LjUgWiIvPjxwYXRoIGQ9Ik0zMCAzMCBMMzguNyAzLjQgTDQwLjcgMTUuNSBaIi8+PHBhdGggZD0iTTMwIDMwIEwzOC43IDMuNCBMMjkuOSAxMi4wIFoiLz48cGF0aCBkPSJNMzAgMzAgTDUyLjcgMTMuNSBMNDcuMiAyNC41IFoiLz48cGF0aCBkPSJNMzAgMzAgTDUyLjcgMTMuNSBMNDAuNSAxNS40IFoiLz48L2c+CjxjaXJjbGUgY3g9IjMwIiBjeT0iMzAiIHI9IjE5IiBmaWxsPSIjN2EzY2ZmIi8+CjxjaXJjbGUgY3g9IjIzIiBjeT0iMjciIHI9IjYiIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIzNyIgY3k9IjI3IiByPSI2IiBmaWxsPSIjZmZmIi8+CjxjaXJjbGUgY3g9IjI0IiBjeT0iMjgiIHI9IjIuOCIgZmlsbD0iIzFiMTAzMCIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjgiIHI9IjIuOCIgZmlsbD0iIzFiMTAzMCIvPgo8cGF0aCBkPSJNMTcgMTkgTDI3IDIzIE00MyAxOSBMMzMgMjMiIHN0cm9rZT0iIzFiMTAzMCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNMjQgMzkgUTMwIDM0IDM2IDM5IiBzdHJva2U9IiMxYjEwMzAiIHN0cm9rZS13aWR0aD0iMi4yIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K", "enemy_wirbel": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDY0IDgwIj4KPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KPHBhdGggZD0iTTQgOCBRMzIgMTggNjAgOCIgc3Ryb2tlPSIjOWFhOWM0IiBzdHJva2Utd2lkdGg9IjciLz4KPHBhdGggZD0iTTEwIDIyIFEzMiAzMSA1NCAyMiIgc3Ryb2tlPSIjODM5NGI0IiBzdHJva2Utd2lkdGg9IjYiLz4KPHBhdGggZD0iTTE2IDM2IFEzMiA0MyA0OCAzNiIgc3Ryb2tlPSIjNzE4NGE4IiBzdHJva2Utd2lkdGg9IjUuNSIvPgo8cGF0aCBkPSJNMjEgNTAgUTMyIDU1IDQzIDUwIiBzdHJva2U9IiM1ZjczOWMiIHN0cm9rZS13aWR0aD0iNSIvPgo8cGF0aCBkPSJNMjYgNjIgUTMyIDY2IDM4IDYyIiBzdHJva2U9IiM0ZTYyOTAiIHN0cm9rZS13aWR0aD0iNC41Ii8+CjxwYXRoIGQ9Ik0zMCA3MiBRMzIgNzUgMzQgNzIiIHN0cm9rZT0iIzNmNTI4MyIgc3Ryb2tlLXdpZHRoPSI0Ii8+PC9nPgo8Y2lyY2xlIGN4PSIyNSIgY3k9IjI0IiByPSI0IiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMzkiIGN5PSIyNCIgcj0iNCIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyIiBmaWxsPSIjMWQxZjI2Ii8+PGNpcmNsZSBjeD0iMzkiIGN5PSIyNSIgcj0iMiIgZmlsbD0iIzFkMWYyNiIvPjwvc3ZnPgo=", "pip_blau": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN2NjNGZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMmY4ZmUwIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjMWQ1ZmE4IiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiMxZDVmYTgiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNlNmY0ZmYiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjZmZlMzhhIi8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KCjwvc3ZnPgo=", "pip_gold": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZlNjgwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZThiMTBlIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjYjg4NjBiIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+Cgo8Y2lyY2xlIGN4PSIzMiIgY3k9IjM0IiByPSIyMCIgZmlsbD0idXJsKCNiKSIvPgo8ZWxsaXBzZSBjeD0iMzUiIGN5PSI0MiIgcng9IjExIiByeT0iOSIgZmlsbD0iI2ZmZjhkYyIvPgo8cmVjdCB4PSIxMiIgeT0iMjUiIHdpZHRoPSI0MCIgaGVpZ2h0PSI1IiBmaWxsPSIjNWIzYTFlIi8+CjxjaXJjbGUgY3g9IjM4IiBjeT0iMjgiIHI9IjguNSIgZmlsbD0iIzViM2ExZSIvPjxjaXJjbGUgY3g9IjM4IiBjeT0iMjgiIHI9IjYiIGZpbGw9IiM5ZmUzZmYiLz4KPGNpcmNsZSBjeD0iNDAiIGN5PSIyOCIgcj0iMi42IiBmaWxsPSIjMWQyYjNhIi8+PGNpcmNsZSBjeD0iMzYiIGN5PSIyNSIgcj0iMS44IiBmaWxsPSIjZmZmIi8+CjxwYXRoIGQ9Ik00NyAzNCBMNTggMzggTDQ3IDQyIFoiIGZpbGw9IiNmZmQyM2EiLz48cGF0aCBkPSJNNDggMzggSDU2IiBzdHJva2U9IiNkOWE1MTQiIHN0cm9rZS13aWR0aD0iMSIvPgo8cGF0aCBkPSJNMjIgMTQgTDI0IDQgTDI5IDEwIEwzMiAyIEwzNSAxMCBMNDAgNCBMNDIgMTQgWiIgZmlsbD0iI2ZmZDcwMCIgc3Ryb2tlPSIjYjg4NjBiIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iOSIgcj0iMS44IiBmaWxsPSIjZTAyNDVlIi8+Cjwvc3ZnPgo=", "pip_gruen": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGZlMzlhIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM2ZiMjVhIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjMjY4MDNjIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiMyNjgwM2MiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNlZmZiZTgiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjZmZkMGYwIi8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KCjwvc3ZnPgo=", "pip_lila": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYjQ5YmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjN2E0ZmQ2Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjNTEzMGEzIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiM1MTMwYTMiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNlZmU4ZmYiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjOWZmZmQ4Ii8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KPHBhdGggZD0iTTE0IDQ0IGwyIC00IGwyIDQgbC00IC0yLjUgaDQgeiBNNDggMTYgbDEuNSAtMyBsMS41IDMgbC0zIC0xLjggaDMgeiIgZmlsbD0iI2ZmZjZhOCIvPgo8L3N2Zz4K", "pip_orange": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZjMTVhIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmY4YTJhIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjZTg2MTFmIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiNlODYxMWYiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNmZmYxZDYiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjOWZlM2ZmIi8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KCjwvc3ZnPgo=", "pip_pink": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZiM2Q2Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmY2ZmFlIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjZDk0MDdmIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiNkOTQwN2YiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNmZmYwZjYiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjYThmMGZmIi8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KCjwvc3ZnPgo=", "pip_schnee": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJiIiBjeD0iMC4zNSIgY3k9IjAuMyIgcj0iMC43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZTllZWY1Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxwYXRoIGQ9Ik0yNiA1MCBMMjQgNTggTTM4IDUwIEw0MCA1OCIgc3Ryb2tlPSIjZTg5MDJhIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjxlbGxpcHNlIGN4PSIxOSIgY3k9IjM3IiByeD0iMTEiIHJ5PSI2IiBmaWxsPSIjYWFiNmM2IiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTkgMzcpIi8+CjxwYXRoIGQ9Ik0yOCAxNSBRMjIgNCAzMSA2IFEzNCAwIDM4IDggUTM2IDE0IDM0IDE1IFoiIGZpbGw9IiNhYWI2YzYiLz4KPGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iMjAiIGZpbGw9InVybCgjYikiLz4KPGVsbGlwc2UgY3g9IjM1IiBjeT0iNDIiIHJ4PSIxMSIgcnk9IjkiIGZpbGw9IiNmZmZmZmYiLz4KPHJlY3QgeD0iMTIiIHk9IjI1IiB3aWR0aD0iNDAiIGhlaWdodD0iNSIgZmlsbD0iIzViM2ExZSIvPgo8Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI4LjUiIGZpbGw9IiM1YjNhMWUiLz48Y2lyY2xlIGN4PSIzOCIgY3k9IjI4IiByPSI2IiBmaWxsPSIjOWZlM2ZmIi8+CjxjaXJjbGUgY3g9IjQwIiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iIzFkMmIzYSIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNDcgMzQgTDU4IDM4IEw0NyA0MiBaIiBmaWxsPSIjZmZkMjNhIi8+PHBhdGggZD0iTTQ4IDM4IEg1NiIgc3Ryb2tlPSIjZDlhNTE0IiBzdHJva2Utd2lkdGg9IjEiLz4KPHBhdGggZD0iTTEzIDQwIFEzMiA1MCA1MSA0MCBMNTEgNDUgUTMyIDU1IDEzIDQ1IFoiIGZpbGw9IiNlMDQ4NDgiLz48cmVjdCB4PSIxOCIgeT0iNDQiIHdpZHRoPSI3IiBoZWlnaHQ9IjEyIiByeD0iMiIgZmlsbD0iI2UwNDg0OCIvPgo8L3N2Zz4K", "plat_break": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDcwIDE4Ij4KPHJlY3QgeD0iMCIgeT0iMyIgd2lkdGg9IjcwIiBoZWlnaHQ9IjE1IiByeD0iNyIgZmlsbD0iIzdhNTIzMCIvPgo8cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNzAiIGhlaWdodD0iMTQiIHJ4PSI3IiBmaWxsPSIjYjk4MjUwIi8+CjxyZWN0IHg9IjciIHk9IjIuNSIgd2lkdGg9IjU2IiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii4zNSIvPgo8cGF0aCBkPSJNMzMgMCBMMzggNiBMMzMgMTAgTDM2IDE0IiBzdHJva2U9IiM2YTQ0MjQiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjxwYXRoIGQ9Ik0xNCA4IGg4IE00OCA3IGg4IiBzdHJva2U9IiM4ZjYwMzgiIHN0cm9rZS13aWR0aD0iMS41Ii8+Cjwvc3ZnPgo=", "plat_move": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDcwIDE4Ij4KPHJlY3QgeD0iMCIgeT0iMyIgd2lkdGg9IjcwIiBoZWlnaHQ9IjE1IiByeD0iNyIgZmlsbD0iIzI2NjliOCIvPgo8cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNzAiIGhlaWdodD0iMTQiIHJ4PSI3IiBmaWxsPSIjNGFhOGZmIi8+CjxyZWN0IHg9IjciIHk9IjIuNSIgd2lkdGg9IjU2IiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii4zNSIvPgo8cGF0aCBkPSJNMTAgOSBsNiAtMy41IHY3IHogTTYwIDkgbC02IC0zLjUgdjcgeiIgZmlsbD0iI2Q4ZWVmZiIvPgo8L3N2Zz4K", "plat_normal": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDcwIDE4Ij4KPHJlY3QgeD0iMCIgeT0iMyIgd2lkdGg9IjcwIiBoZWlnaHQ9IjE1IiByeD0iNyIgZmlsbD0iIzJlOGE0NiIvPgo8cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNzAiIGhlaWdodD0iMTQiIHJ4PSI3IiBmaWxsPSIjNGZjMzZiIi8+CjxyZWN0IHg9IjciIHk9IjIuNSIgd2lkdGg9IjU2IiBoZWlnaHQ9IjMiIHJ4PSIxLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii4zNSIvPgoKPC9zdmc+Cg==", "plat_vanish": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDcwIDE4Ij4KPGcgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjYjljOGQ4IiBzdHJva2Utd2lkdGg9IjEuNSI+CjxwYXRoIGQ9Ik02IDE1IFEwIDE1IDEgMTAgUTIgNSA5IDYgUTEyIDAgMjEgMiBRMjcgLTEgMzMgMyBRNDAgLTEgNDcgMyBRNTUgMCA1OSA2IFE2OCA1IDY5IDEwIFE3MCAxNSA2MyAxNSBaIi8+CjwvZz48L3N2Zz4K", "proj_eichel": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDE2IDIwIj4KPHBhdGggZD0iTTggMCBWMyIgc3Ryb2tlPSIjNmI0NDIyIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8ZWxsaXBzZSBjeD0iOCIgY3k9IjEyLjUiIHJ4PSI1LjYiIHJ5PSI3IiBmaWxsPSIjZDE5MTNmIiBzdHJva2U9IiM5YzY1MjYiIHN0cm9rZS13aWR0aD0iMSIvPgo8cGF0aCBkPSJNMSA3IFE4IDAgMTUgNyBRMTUgOSA4IDkgUTEgOSAxIDcgWiIgZmlsbD0iIzdhNTEzMCIgc3Ryb2tlPSIjNWEzYTIwIiBzdHJva2Utd2lkdGg9IjEiLz4KPHBhdGggZD0iTTQgNiBMNiA4IE04IDQgTDggOCBNMTIgNiBMMTAgOCIgc3Ryb2tlPSIjYTM3YTUyIiBzdHJva2Utd2lkdGg9Ii44Ii8+CjxlbGxpcHNlIGN4PSI2IiBjeT0iMTIiIHJ4PSIxLjMiIHJ5PSIyLjUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii40NSIvPjwvc3ZnPgo=", "proj_laserknochen": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIxMiIgdmlld0JveD0iMCAwIDI0IDEyIj4KPHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjIyIiBoZWlnaHQ9IjEwIiByeD0iNSIgZmlsbD0iIzM5ZTZmZiIgb3BhY2l0eT0iLjMiLz4KPGcgZmlsbD0iI2U4ZmRmZiIgc3Ryb2tlPSIjMzllNmZmIiBzdHJva2Utd2lkdGg9IjEuMiI+CjxwYXRoIGQ9Ik02IDQgSDE4IFY4IEg2IFoiLz48Y2lyY2xlIGN4PSI0LjUiIGN5PSIzLjgiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjQuNSIgY3k9IjguMiIgcj0iMi41Ii8+CjxjaXJjbGUgY3g9IjE5LjUiIGN5PSIzLjgiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjE5LjUiIGN5PSI4LjIiIHI9IjIuNSIvPjwvZz48L3N2Zz4K", "proj_spore": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDIwIDIwIj4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJzIiBjeD0iLjQiIGN5PSIuMzUiIHI9Ii43Ij48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmNGZmYzAiLz48c3RvcCBvZmZzZXQ9Ii42IiBzdG9wLWNvbG9yPSIjYThlMDRhIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNmZhODJhIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxjaXJjbGUgY3g9IjEwIiBjeT0iMTAiIHI9IjkuNSIgZmlsbD0iI2M4ZmY2YSIgb3BhY2l0eT0iLjMiLz4KPGNpcmNsZSBjeD0iMTAiIGN5PSIxMCIgcj0iNi41IiBmaWxsPSJ1cmwoI3MpIiBzdHJva2U9IiM1ZDhmMjIiIHN0cm9rZS13aWR0aD0iLjgiLz4KPGNpcmNsZSBjeD0iOCIgY3k9IjgiIHI9IjEuMiIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjEyLjUiIGN5PSIxMSIgcj0iMSIgZmlsbD0iI2U4ZmZiMCIvPjxjaXJjbGUgY3g9IjkiIGN5PSIxMyIgcj0iLjkiIGZpbGw9IiNlOGZmYjAiLz48L3N2Zz4K", "proj_zuckerperle": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgdmlld0JveD0iMCAwIDEyIDEyIj4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJwIiBjeD0iLjM1IiBjeT0iLjMiIHI9Ii43NSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmZmIi8+PHN0b3Agb2Zmc2V0PSIuNSIgc3RvcC1jb2xvcj0iI2ZmZDBlYSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmN2ZjNCIvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPgo8Y2lyY2xlIGN4PSI2IiBjeT0iNiIgcj0iNS4yIiBmaWxsPSJ1cmwoI3ApIiBzdHJva2U9IiNlMDVjYTgiIHN0cm9rZS13aWR0aD0iLjciLz48L3N2Zz4K", "rocket": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDI4IDQwIj4KPHBhdGggZD0iTTUgMjYgTDAgMzYgTDggMzMgWiBNMjMgMjYgTDI4IDM2IEwyMCAzMyBaIiBmaWxsPSIjZTA0ODQ4Ii8+CjxyZWN0IHg9IjYiIHk9IjYiIHdpZHRoPSIxNiIgaGVpZ2h0PSIzMCIgcng9IjgiIGZpbGw9IiNlZWYyZjciLz4KPHBhdGggZD0iTTYgMTQgUTE0IC02IDIyIDE0IFoiIGZpbGw9IiNlMDQ4NDgiLz4KPGNpcmNsZSBjeD0iMTQiIGN5PSIyMiIgcj0iNC41IiBmaWxsPSIjNGFhOGZmIiBzdHJva2U9IiMyNjY5YjgiIHN0cm9rZS13aWR0aD0iMS41Ii8+CjxyZWN0IHg9IjkiIHk9IjM0IiB3aWR0aD0iMTAiIGhlaWdodD0iNCIgcng9IjEuNSIgZmlsbD0iIzhhOGY5OSIvPjwvc3ZnPgo=", "shield": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj4KPGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJnIiBjeD0iLjUiIGN5PSIuNSIgcj0iLjUiPgo8c3RvcCBvZmZzZXQ9Ii42IiBzdG9wLWNvbG9yPSIjOWZlM2ZmIiBzdG9wLW9wYWNpdHk9Ii4wOCIvPjxzdG9wIG9mZnNldD0iLjkyIiBzdG9wLWNvbG9yPSIjN2NkMGZmIiBzdG9wLW9wYWNpdHk9Ii40NSIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iLjkiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz4KPGNpcmNsZSBjeD0iNDAiIGN5PSI0MCIgcj0iMzgiIGZpbGw9InVybCgjZykiLz4KPHBhdGggZD0iTTE4IDI2IFEyNCAxNCAzOCAxMiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjgiLz48L3N2Zz4K", "shield_item": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj4KPGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiNiZmVhZmYiIHN0cm9rZT0iIzRhYThmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+CjxwYXRoIGQ9Ik0xNiA2IEwyNCA5IFYxNiBRMjQgMjMgMTYgMjcgUTggMjMgOCAxNiBWOSBaIiBmaWxsPSIjNGFhOGZmIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMS41Ii8+CjxwYXRoIGQ9Ik0xMiAxNiBsMyAzIGw2IC02IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMi40IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K", "shot": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0Ij4KPGNpcmNsZSBjeD0iNyIgY3k9IjciIHI9IjYuNSIgZmlsbD0iI2ZmZjNhMCIgb3BhY2l0eT0iLjU1Ii8+CjxlbGxpcHNlIGN4PSI3IiBjeT0iNyIgcng9IjMuNiIgcnk9IjQuNiIgZmlsbD0iI2ZmYjAyMCIgc3Ryb2tlPSIjYzI3YTAwIiBzdHJva2Utd2lkdGg9IjEiLz4KPGVsbGlwc2UgY3g9IjYiIGN5PSI1LjUiIHJ4PSIxLjIiIHJ5PSIxLjYiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii44Ii8+PC9zdmc+Cg==", "spring": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDIwIDE2Ij4KPHBhdGggZD0iTTMgMTUgTDE3IDEzIE0zIDEyIEwxNyAxMCBNMyA5IEwxNyA3IiBzdHJva2U9IiM4YThmOTkiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPHJlY3QgeD0iMCIgeT0iMSIgd2lkdGg9IjIwIiBoZWlnaHQ9IjUiIHJ4PSIyIiBmaWxsPSIjZTA0ODQ4Ii8+PC9zdmc+Cg==", "spring_open": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDIwIDI4Ij4KPHBhdGggZD0iTTMgMjcgTDE3IDI0IE0zIDIxIEwxNyAxOCBNMyAxNSBMMTcgMTIgTTMgOSBMMTcgNyIgc3Ryb2tlPSIjOGE4Zjk5IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxyZWN0IHg9IjAiIHk9IjEiIHdpZHRoPSIyMCIgaGVpZ2h0PSI1IiByeD0iMiIgZmlsbD0iI2UwNDg0OCIvPjwvc3ZnPgo=", "wolke": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCAxMjAgNjAiPgo8cGF0aCBkPSJNMjAgNTYgUTIgNTYgNCA0MiBRNiAzMCAyMiAzMiBRMjQgMTIgNDYgMTQgUTU4IDAgNzYgMTAgUTk2IDggOTggMjggUTExOCAyOCAxMTYgNDQgUTExNCA1NiA5OCA1NiBaIiBmaWxsPSIjZmZmZmZmIi8+PC9zdmc+Cg=="};
+// ---- 00_core.js
+// ===================================================================== core
+// Error overlay first, so that a broken build shows a message instead of a blank screen.
+(function(){
+  const box = () => document.getElementById('err');
+  function report(msg){ const b = box(); if(!b) return; b.style.display = 'block'; b.textContent += msg + '\n'; }
+  window.addEventListener('error', e => report('Fehler: ' + e.message + ' (Zeile ' + e.lineno + ')'));
+  window.addEventListener('unhandledrejection', e => report('Fehler: ' + (e.reason && e.reason.message || e.reason)));
+})();
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const W = 400;                       // logical width; height follows the screen
+let H = 700, scale = 1, dpr = 1;
+let VW = 400, OX = 0;               // visible width and play-field offset (wide screens)
+const MIN_H = 620;
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+// sprites: GFX_DATA (inlined by the build) -> Image -> pre-rasterized canvas
+const SPR = {}, IMG = {};
+function gfxUrl(n){ return (typeof GFX_DATA !== 'undefined' && GFX_DATA[n]) || ('gfx/' + n + '.svg'); }
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const cw = window.innerWidth, ch = window.innerHeight;
+  scale = Math.min(cw / W, ch / MIN_H);           // phones: full width; tablets/foldables: keep enough height
+  H = ch / scale; VW = cw / scale; OX = (VW - W) / 2;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  ctx.setTransform(dpr*scale, 0, 0, dpr*scale, dpr*scale*OX, 0);
+  rasterize();
+}
+function rasterize(){
+  const k = dpr * scale;
+  for(const n in GFX){
+    const im = IMG[n]; if(!im) continue;
+    const [w, h] = GFX[n];
+    try {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(w*k)); c.height = Math.max(1, Math.ceil(h*k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      SPR[n] = c;
+    } catch(e){ /* keep going without this sprite */ }
+  }
+}
+function spr(n, x, y, w, h){ const s = SPR[n]; if(s) ctx.drawImage(s, x, y, w || GFX[n][0], h || GFX[n][1]); }
+function loadImages(){
+  const all = Promise.all(Object.keys(GFX).map(n => new Promise(res => {
+    const im = new Image();
+    im.onload = () => { IMG[n] = im; res(); };
+    im.onerror = () => res();
+    im.src = gfxUrl(n);
+  })));
+  return Promise.race([all, new Promise(res => setTimeout(res, 4000))]);   // never hang on "Lädt …"
+}
+
+// ---- 10_data.js
+// ===================================================================== data registries
+// Everything that defines content lives here. New characters, projectiles or enemies
+// are added by appending an entry; the game code reads only these tables.
+
+// Sprite sizes in game units (file: gfx/<name>.svg)
+const GFX = {
+  plat_normal:[70,18], plat_move:[70,18], plat_break:[70,18], plat_vanish:[70,18],
+  spring:[20,16], spring_open:[20,28], rocket:[28,40], shield:[80,80], shield_item:[32,32], coin:[26,26],
+  shot:[14,14], proj_eichel:[16,20], proj_laserknochen:[24,12], proj_spore:[20,20], proj_zuckerperle:[12,12],
+  enemy_stachi:[56,56], enemy_hornisse:[60,45], enemy_gewitterwolke:[90,60], enemy_blitz:[18,36],
+  enemy_panzerkaefer:[56,40], enemy_wirbel:[64,80], wolke:[120,60],
+  pip_orange:[60,60], pip_blau:[60,60], pip_gruen:[60,60], pip_pink:[60,60], pip_lila:[60,60], pip_gold:[60,60], pip_schnee:[60,60],
+  char_eichhoernchen:[60,60], char_robohund:[60,60], char_pilzmagier:[60,60],
+  char_gummibaer_kirsche:[60,60], char_gummibaer_apfel:[60,60]
+};
+
+// ---- projectiles
+// speed px/frame · cooldown frames · count = shots per tap · spread rad between salvo shots
+// jitter = random spread · hitR collision radius · rotate = sprite follows flight direction
+// onHit(game, enemy) optional special effect
+const PROJECTILES = {
+  samen:        { name:'Samen', sprite:'shot', speed:15, cooldown:9, count:1, spread:0, jitter:0, hitR:7, rotate:false, sound:'shoot',
+                  desc:'Solider Allround-Schuss' },
+  eichel:       { name:'Eicheln', sprite:'proj_eichel', speed:14, cooldown:10, count:1, spread:0, jitter:0, hitR:8, rotate:true, sound:'acorn',
+                  desc:'Treffer geben dir einen kleinen Schub nach oben',
+                  onHit: g => g.boostPlayer(8) },
+  laserknochen: { name:'Laser-Knochen', sprite:'proj_laserknochen', speed:18, cooldown:24, count:3, spread:0.17, jitter:0, hitR:8, rotate:true, sound:'laser',
+                  desc:'Funken-Salve aus 3 Knochen' },
+  spore:        { name:'Sporen-Kugeln', sprite:'proj_spore', speed:10, cooldown:14, count:1, spread:0, jitter:0, hitR:11, rotate:false, sound:'spore',
+                  desc:'Schleudert Gegner nach oben und lähmt sie kurz',
+                  onHit: (g, m) => g.knockUp(m) },
+  zuckerperle:  { name:'Zuckerperlen', sprite:'proj_zuckerperle', speed:16, cooldown:5, count:1, spread:0, jitter:0.09, hitR:6, rotate:false, sound:'pearl',
+                  desc:'Sehr hohe Feuerrate, leicht gestreut' }
+};
+
+// ---- playable characters
+// physics: jump = jump strength factor · squash = landing squash · wobble = jelly wobble
+const UNLOCK_PRICE = 10;
+const CHARACTERS = [
+  { id:'pip_orange', name:'Pip „Sonne“',    sprite:'pip_orange', projectile:'samen', price:0,  desc:'Der Klassiker mit Fliegerbrille.' },
+  { id:'pip_blau',   name:'Pip „Ozean“',    sprite:'pip_blau',   projectile:'samen', price:UNLOCK_PRICE, desc:'Kühl wie das Meer.' },
+  { id:'pip_gruen',  name:'Pip „Kiwi“',     sprite:'pip_gruen',  projectile:'samen', price:UNLOCK_PRICE, desc:'Frisch und flink.' },
+  { id:'pip_pink',   name:'Pip „Flamingo“', sprite:'pip_pink',   projectile:'samen', price:UNLOCK_PRICE, desc:'Auffällig elegant.' },
+  { id:'pip_lila',   name:'Pip „Nacht“',    sprite:'pip_lila',   projectile:'samen', price:UNLOCK_PRICE, desc:'Mit Sternen im Gefieder.' },
+  { id:'pip_gold',   name:'Pip „König“',    sprite:'pip_gold',   projectile:'samen', price:UNLOCK_PRICE, desc:'Trägt die Krone der Lüfte.' },
+  { id:'pip_schnee', name:'Pip „Schnee“',   sprite:'pip_schnee', projectile:'samen', price:UNLOCK_PRICE, desc:'Mit warmem Schal.' },
+  { id:'eichhoernchen', name:'Eichhörnchen-Schütze', sprite:'char_eichhoernchen', projectile:'eichel', price:UNLOCK_PRICE,
+    desc:'Flauschig, mit Rucksack, Stirnband und buschigem Schwanz.' },
+  { id:'robohund', name:'Roboter-Hund', sprite:'char_robohund', projectile:'laserknochen', price:UNLOCK_PRICE,
+    desc:'Weiß-blauer Metallhund mit LED-Augen und Antenne.' },
+  { id:'pilzmagier', name:'Pilz-Magier', sprite:'char_pilzmagier', projectile:'spore', price:UNLOCK_PRICE,
+    desc:'Roter Fliegenpilz mit leuchtenden Punkten und Holzstab.' },
+  { id:'gummibaer_kirsche', name:'Gummibärchen-Held (Kirsche)', sprite:'char_gummibaer_kirsche', projectile:'zuckerperle', price:UNLOCK_PRICE,
+    desc:'Glänzend kirschrot, mit elastischem Sprunggefühl.', physics:{ jump:1.05, squash:0.5, wobble:true } },
+  { id:'gummibaer_apfel', name:'Gummibärchen-Held (Apfel)', sprite:'char_gummibaer_apfel', projectile:'zuckerperle', price:UNLOCK_PRICE,
+    desc:'Glänzend apfelgrün, mit elastischem Sprunggefühl.', physics:{ jump:1.05, squash:0.5, wobble:true } }
+];
+const PHYS_DEFAULT = { jump:1, squash:0.22, wobble:false };
+function charById(id){ return CHARACTERS.find(c => c.id === id) || CHARACTERS[0]; }
+
+// ---- enemies
+// minHeight in m · stomp = can be killed by landing on it · shootable = projectiles hit it
+// deadly-only enemies (hp 0, not shootable) must be avoided
+// onPlatform enemies are attached to a normal platform (fallback: stachi)
+// init(m, plat, g) / update(m, g) define the behaviour
+const ENEMIES = {
+  stachi: { name:'Stachi', sprite:'enemy_stachi', hp:1, r:22, pts:100, stomp:true, shootable:true, minHeight:700,
+    hover:true, spin:0.4, color:'#7a3cff',
+    init(m){ m.vx = rnd(-1.2, 1.2); },
+    update(m){ m.x += m.vx; if(m.x < 25 || m.x > W - 25) m.vx *= -1; } },
+  panzerkaefer: { name:'Panzerkäfer', sprite:'enemy_panzerkaefer', hp:3, r:20, pts:200, stomp:true, shootable:true, minHeight:1800,
+    onPlatform:true, hover:false, color:'#1f8a8a',
+    init(m, plat){ m.plat = plat; m.off = 10; m.vx = 0.6; plat.spring = null; },
+    update(m){
+      m.off += m.vx; if(m.off < 8 || m.off > m.plat.w - 8) m.vx *= -1;
+      m.x = m.plat.x + m.off; m.y = m.plat.y - 16; m.face = m.vx > 0 ? 1 : -1;
+      if(m.plat.broken || m.plat.gone) m.dead = true;
+    } },
+  hornisse: { name:'Hornisse', sprite:'enemy_hornisse', hp:1, r:20, pts:150, stomp:true, shootable:true, minHeight:2600,
+    hover:true, color:'#ffc21a',
+    init(m){ m.vx = (Math.random() < .5 ? -1 : 1) * 2.2; },
+    update(m, g){
+      m.x += m.vx; if(m.x < 30 || m.x > W - 30) m.vx *= -1;
+      if(!g.P.dead && Math.abs(g.P.y - m.y) < 260) m.vx += Math.sign(g.P.x - m.x) * 0.04;
+      m.vx = clamp(m.vx, -3, 3); m.face = m.vx > 0 ? 1 : -1;
+    } },
+  gewitterwolke: { name:'Gewitterwolke', sprite:'enemy_gewitterwolke', hp:3, r:30, pts:300, stomp:false, shootable:true, minHeight:4000,
+    hover:true, color:'#5d6577',
+    init(m){ m.vx = rnd(-0.6, 0.6); m.cd = rnd(60, 120); },
+    update(m, g){
+      m.x += m.vx; if(m.x < 50 || m.x > W - 50) m.vx *= -1;
+      const onScreen = m.y > g.camY + 20 && m.y < g.camY + H - 80;
+      if(onScreen && !g.P.dead && --m.cd <= 0){ g.bolts.push({ x: m.x + rnd(-10, 10), y: m.y + 26, vy: 5.5 }); m.cd = 120; sfx('zap'); }
+    } },
+  wirbel: { name:'Wirbel', sprite:'enemy_wirbel', hp:0, r:26, pts:0, stomp:false, shootable:false, minHeight:6000,
+    hover:true, sway:true, color:'#7184a8',
+    init(m){ m.vx = 0; },
+    update(m, g){
+      m.x += Math.sin(m.t * 0.7) * 0.8;
+      const dy = Math.abs(g.P.y - m.y);
+      if(!g.P.dead && dy < 220) g.P.vx += Math.sign(m.x - g.P.x) * 0.32 * (1 - dy / 220);
+    } }
+};
+
+// ---- 20_save.js
+// ===================================================================== save system
+// One JSON record in localStorage. Old v1/v2 keys are migrated once.
+const SAVE_KEY = 'skyhopper_save_v3';
+const Save = {
+  d: null,
+  defaults(){
+    return { v:3, coins:0, unlocked:['pip_orange'], selected:'pip_orange', best:0,
+             settings:{ musOn:true, musVol:60, sfxOn:true, sfxVol:80, vib:true, ctrl:'auto', sens:100, inv:false } };
+  },
+  load(){
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch(e){}
+    if(!d){
+      d = this.defaults();
+      try {                                   // migration from v1/v2
+        const best = +localStorage.getItem('skyhopper_best') || 0;
+        const old = JSON.parse(localStorage.getItem('skyhopper_settings') || 'null');
+        d.best = best;
+        if(old){
+          for(const k of ['musOn','musVol','sfxOn','sfxVol','sens','inv']) if(k in old) d.settings[k] = old[k];
+          const id = 'pip_' + (old.skin || 'orange');
+          if(CHARACTERS.some(c => c.id === id)){ if(!d.unlocked.includes(id)) d.unlocked.push(id); d.selected = id; }
+        }
+      } catch(e){}
+    }
+    const def = this.defaults();
+    d.settings = Object.assign(def.settings, d.settings || {});
+    if(!Array.isArray(d.unlocked)) d.unlocked = def.unlocked;
+    if(!d.unlocked.includes('pip_orange')) d.unlocked.push('pip_orange');
+    if(!d.unlocked.includes(d.selected)) d.selected = 'pip_orange';
+    d.coins = Math.max(0, d.coins | 0); d.best = Math.max(0, d.best | 0);
+    this.d = d; this.write();
+  },
+  write(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.d)); } catch(e){} },
+  get coins(){ return this.d.coins; },
+  get settings(){ return this.d.settings; },
+  addCoins(n){ this.d.coins += n; this.write(); },
+  isUnlocked(id){ return this.d.unlocked.includes(id); },
+  priceOf(id){ return charById(id).price; },
+  canUnlock(id){ return !this.isUnlocked(id) && this.d.coins >= this.priceOf(id); },
+  unlock(id){
+    if(!this.canUnlock(id)) return false;
+    this.d.coins -= this.priceOf(id); this.d.unlocked.push(id); this.write(); return true;
+  },
+  select(id){ if(this.isUnlocked(id)){ this.d.selected = id; this.write(); } },
+  submitBest(score){ if(score > this.d.best){ this.d.best = score; this.write(); return true; } return false; }
+};
+Save.load();
+const S = Save.settings;   // live settings object used by audio/input/ui
+
+// ---- 30_audio.js
+// ===================================================================== audio (all sounds synthesized, no files)
+const AU = { ctx:null };
+let appHidden = false;
+function audioInit(){
+  if(!AU.ctx){
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      const a = AU.ctx = new C();
+      AU.master = a.createGain(); AU.master.connect(a.destination);
+      AU.mus = a.createGain(); AU.mus.connect(AU.master);
+      AU.sfx = a.createGain(); AU.sfx.connect(AU.master);
+      const len = a.sampleRate * 0.5, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i] = Math.random()*2 - 1;
+      AU.noise = buf;
+      applyVolume(); startMusic();
+    } catch(e){ AU.ctx = null; return; }
+  }
+  if(AU.ctx.state === 'suspended' && !appHidden) AU.ctx.resume();
+}
+function applyVolume(){
+  if(!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  const duck = (state === 'pause' || state === 'settings') ? 0.55 : 1;
+  AU.mus.gain.setTargetAtTime(S.musOn ? (S.musVol/100) * 0.35 * duck : 0, t, 0.05);
+  AU.sfx.gain.setTargetAtTime(S.sfxOn ? (S.sfxVol/100) * 0.9 : 0, t, 0.02);
+}
+function tone(dest, type, f1, f2, t, dur, vol, att){
+  const a = AU.ctx, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t);
+  if(f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + (att || 0.005));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dest, t, dur, vol, ftype, freq){
+  const a = AU.ctx, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = AU.noise; f.type = ftype; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + 0.02);
+}
+const now = () => AU.ctx.currentTime;
+const SFX = {
+  jump:   () => tone(AU.sfx,'sine',380,760,now(),0.13,0.25),
+  boing:  () => { tone(AU.sfx,'sine',300,900,now(),0.18,0.25); tone(AU.sfx,'triangle',600,400,now()+0.08,0.15,0.12); },
+  spring: () => tone(AU.sfx,'triangle',300,1400,now(),0.28,0.3),
+  crack:  () => noise(AU.sfx,now(),0.18,0.35,'lowpass',900),
+  shoot:  () => tone(AU.sfx,'square',900,1500,now(),0.07,0.08),
+  acorn:  () => { tone(AU.sfx,'triangle',700,350,now(),0.08,0.2); noise(AU.sfx,now(),0.04,0.15,'bandpass',2500); },
+  laser:  () => { const t = now(); for(let i=0;i<3;i++) tone(AU.sfx,'sawtooth',1800,500,t+i*0.04,0.08,0.06); },
+  spore:  () => tone(AU.sfx,'sine',260,520,now(),0.14,0.25),
+  pearl:  () => tone(AU.sfx,'sine',1400,1900,now(),0.05,0.12),
+  hit:    () => tone(AU.sfx,'square',300,200,now(),0.08,0.12),
+  kill:   () => { tone(AU.sfx,'square',600,120,now(),0.22,0.14); noise(AU.sfx,now(),0.2,0.2,'bandpass',1200); },
+  stomp:  () => tone(AU.sfx,'triangle',520,140,now(),0.2,0.3),
+  rocket: () => noise(AU.sfx,now(),1.2,0.25,'bandpass',500),
+  shield: () => { tone(AU.sfx,'sine',660,660,now(),0.12,0.2); tone(AU.sfx,'sine',990,990,now()+0.1,0.2,0.2); },
+  coin:   () => { const t = now(); tone(AU.sfx,'square',988,988,t,0.08,0.12); tone(AU.sfx,'square',1319,1319,t+0.08,0.3,0.12); },
+  unlock: () => { const t = now(); [523,659,784,1047].forEach((f,i) => tone(AU.sfx,'triangle',f,f,t+i*0.09,0.25,0.22)); },
+  fanfare:() => { const t = now(); [392,523,659,784,659,784].forEach((f,i) => tone(AU.sfx,'square',f,f,t+i*0.11,0.2,0.1)); },
+  pop:    () => tone(AU.sfx,'sine',900,300,now(),0.15,0.25),
+  zap:    () => noise(AU.sfx,now(),0.25,0.2,'highpass',2500),
+  lose:   () => { const t = now(); [523,392,311,233].forEach((f,i) => tone(AU.sfx,'triangle',f,f*0.97,t+i*0.16,0.3,0.25)); },
+  click:  () => tone(AU.sfx,'sine',700,900,now(),0.06,0.15),
+  deny:   () => tone(AU.sfx,'square',220,180,now(),0.15,0.1)
+};
+// ---- haptics (navigator.vibrate; needs the VIBRATE permission in the manifest)
+const HAPTIC = { tap:8, hit:15, coin:20, stomp:25, kill:30, unlock:[20,50,20,50,60], die:[40,50,90] };
+function haptic(kind){
+  if(!S.vib || !navigator.vibrate) return;
+  try { navigator.vibrate(HAPTIC[kind] || 10); } catch(e){}
+}
+function sfx(n){ if(AU.ctx && S.sfxOn && S.sfxVol > 0 && AU.ctx.state === 'running') try { SFX[n](); } catch(e){} }
+
+// ---- music: original 8-bar chiptune loop on a 16th-note sequencer
+const mid = m => 440 * Math.pow(2, (m - 69) / 12);
+const CHORDS = [[48,[60,64,67]],[45,[57,60,64]],[41,[57,60,65]],[43,[55,59,62]],
+                [48,[60,64,67]],[40,[55,59,64]],[41,[57,60,65]],[43,[55,59,62]]];
+const MELODY = [
+  76,79,84,79,76,79,81,79,  76,81,84,81,76,72,74,76,  77,81,84,81,79,77,76,77,  79,83,86,83,79,0,74,0,
+  84,0,79,0,76,79,84,86,    83,0,79,0,76,79,83,84,    81,0,77,81,84,81,77,76,   74,77,79,83,86,0,0,0
+];
+const TEMPO = 132, STEP = 60 / TEMPO / 4;
+let musStep = 0, musNext = 0, musTimer = null;
+function startMusic(){ if(musTimer) return; musNext = AU.ctx.currentTime + 0.1; musTimer = setInterval(schedule, 30); }
+function schedule(){
+  const a = AU.ctx;
+  if(!a || a.state !== 'running'){ if(a) musNext = a.currentTime + 0.1; return; }
+  if(musNext < a.currentTime - 0.2) musNext = a.currentTime + 0.05;
+  while(musNext < a.currentTime + 0.15){ playStep(musStep, musNext); musStep = (musStep + 1) % 128; musNext += STEP; }
+}
+function playStep(st, t){
+  if(!S.musOn || S.musVol === 0) return;
+  const bar = st >> 4, s = st & 15, [root, ch] = CHORDS[bar], M = AU.mus;
+  if(s % 4 === 0){ const n = root + (s === 8 ? 12 : 0); tone(M, 'triangle', mid(n), mid(n), t, STEP*3.2, 0.5, 0.01); }
+  if(s % 4 === 2) ch.forEach(n => tone(M, 'square', mid(n), mid(n), t, STEP*1.2, 0.035, 0.004));
+  if(s % 2 === 0){ const n = MELODY[bar*8 + (s>>1)]; if(n) tone(M, 'square', mid(n), mid(n), t, STEP*1.8, 0.07, 0.006); }
+  if(s === 0 || s === 8 || s === 10) tone(M, 'sine', 150, 45, t, 0.14, 0.7);
+  if(s === 4 || s === 12) noise(M, t, 0.12, 0.25, 'bandpass', 1800);
+  if(s % 2 === 1) noise(M, t, 0.03, 0.08, 'highpass', 7000);
+}
+
+// ---- 40_input.js
+// ===================================================================== input
+// Tilt: the app pushes accelerometer x (m/s²) via window.onTilt(ax).
+// Browser fallbacks: deviceorientation, devicemotion; keyboard for desktop tests.
+let nativeTilt = null;
+window.onTilt = ax => { nativeTilt = +ax || 0; };
+let orientTilt = null, motionTilt = null;
+window.addEventListener('deviceorientation', e => { if(e.gamma != null) orientTilt = clamp(e.gamma / 25, -1, 1); });
+window.addEventListener('devicemotion', e => {
+  const g = e.accelerationIncludingGravity;
+  if(g && g.x != null) motionTilt = clamp(-g.x / 4.2, -1, 1);
+});
+let keyL = false, keyR = false;
+function sensorStatus(){
+  if(nativeTilt !== null) return 'Bewegungssensor: aktiv';
+  if(orientTilt !== null || motionTilt !== null) return 'Bewegungssensor: aktiv (WebView)';
+  return 'Bewegungssensor: noch keine Daten – Handy kurz bewegen';
+}
+// ---- control mode: tilt when a sensor delivers data, otherwise touch steering + fire button
+// (in a browser frame, e.g. a shared web link on iPhone, motion sensors are usually blocked)
+let touchSteer = new Map();
+function hasSensorData(){ return nativeTilt !== null || orientTilt !== null || motionTilt !== null; }
+function controlMode(){ return S.ctrl === 'auto' ? (hasSensorData() ? 'tilt' : 'touch') : S.ctrl; }
+let sensorAsked = false;
+function askSensorPermission(){            // iOS 13+: must be requested from a user gesture
+  if(sensorAsked) return; sensorAsked = true;
+  try {
+    for(const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent])
+      if(E && typeof E.requestPermission === 'function') E.requestPermission().catch(() => {});
+  } catch(e){}
+}
+function readTilt(){
+  let t = 0;
+  if(controlMode() === 'touch'){
+    let d = 0; touchSteer.forEach(x => { d += x < W/2 ? -1 : 1; });
+    t = clamp(d, -1, 1);
+  } else {
+    if(nativeTilt !== null) t = -nativeTilt / 4.2;      // right side down -> negative x
+    else if(orientTilt !== null) t = orientTilt;
+    else if(motionTilt !== null) t = motionTilt;
+    t *= S.sens / 100;
+    if(S.inv) t = -t;
+  }
+  if(keyL) t = -1; if(keyR) t = 1;
+  if(Math.abs(t) < 0.05) t = 0;
+  return clamp(t, -1, 1);
+}
+// auto-aim for the fire button: nearest shootable enemy above the player, else straight up
+function autoAim(){
+  const g = Game, P = g.P; let best = null, bd = 1e9;
+  for(const m of g.mobs){
+    if(m.dead || !ENEMIES[m.kind].shootable) continue;
+    const dy = P.y - m.y; if(dy < 20 || dy > H * 0.9) continue;
+    const d = Math.hypot(m.x - P.x, dy); if(d < bd){ bd = d; best = m; }
+  }
+  return best ? { x: best.x, y: g.mobY(best) - g.camY } : { x: P.x, y: P.y - g.camY - 300 };
+}
+// tap-to-shoot: above the bird -> exactly toward the tap; at/below the bird -> angle from the
+// horizontal tap position relative to screen centre (centre = straight up), independent of bird position
+function tapShoot(px, py){
+  const P = Game.P; if(!P) return;
+  const sy = P.y - Game.camY - 18;
+  if(py < sy - 10){ Game.shoot(px, py); return; }
+  const a = clamp((px - W/2) / (W/2), -1, 1) * 1.2;
+  Game.shoot(P.x + Math.sin(a) * 100, sy - Math.cos(a) * 100);
+}
+function canvasPoint(cx, cy){ return { x: cx / scale - OX, y: cy / scale }; }
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); audioInit();
+  askSensorPermission();
+  if(state !== 'play') return;
+  for(const t of e.changedTouches){
+    const p = canvasPoint(t.clientX, t.clientY);
+    if(controlMode() === 'touch') touchSteer.set(t.identifier, p.x); else tapShoot(p.x, p.y);
+  }
+}, {passive:false});
+cv.addEventListener('touchmove', e => { e.preventDefault();
+  for(const t of e.changedTouches) if(touchSteer.has(t.identifier)) touchSteer.set(t.identifier, canvasPoint(t.clientX, t.clientY).x);
+}, {passive:false});
+const endSteer = e => { e.preventDefault(); audioInit(); askSensorPermission(); for(const t of e.changedTouches) touchSteer.delete(t.identifier); };
+cv.addEventListener('touchend', endSteer, {passive:false});
+cv.addEventListener('touchcancel', endSteer, {passive:false});
+const sb = $('shootBtn');
+const fire = e => { e.preventDefault(); e.stopPropagation(); audioInit(); if(state === 'play'){ const a = autoAim(); Game.shoot(a.x, a.y); }
+  sb.classList.add('down'); setTimeout(() => sb.classList.remove('down'), 90); };
+sb.addEventListener('touchstart', fire, {passive:false});
+sb.addEventListener('mousedown', fire);
+cv.addEventListener('mousedown', e => { audioInit(); if(state === 'play'){ const p = canvasPoint(e.clientX, e.clientY); tapShoot(p.x, p.y); } });
+window.addEventListener('keydown', e => {
+  if(e.key === 'ArrowLeft' || e.key === 'a') keyL = true;
+  if(e.key === 'ArrowRight' || e.key === 'd') keyR = true;
+  if(e.key === ' ' && state === 'play'){ audioInit(); Game.shoot(Game.P.x, Game.P.y - Game.camY - 200); }
+  if(e.key === 'Escape' || e.key === 'p') onBack();
+});
+window.addEventListener('keyup', e => {
+  if(e.key === 'ArrowLeft' || e.key === 'a') keyL = false;
+  if(e.key === 'ArrowRight' || e.key === 'd') keyR = false;
+});
+
+// ---- 50_game.js
+// ===================================================================== game simulation
+const GRAV = 0.42, JUMP = -13.2, SPRING = -21, ROCKET_V = -17, MAXVX = 7.4;
+const COIN_EVERY_M = 500;          // regular runs: one coin at 500 m, 1000 m, 1500 m ...
+const TEST_LIMIT_M = 2000;         // test runs end here
+const M_PER_PX = 0.5;              // height in metres = pixels climbed / 2
+
+// Game holds the whole run state. Enemy behaviours receive it as `g`.
+const Game = {
+  mode:'normal',                   // 'normal' | 'test'
+  charId:'pip_orange',
+  P:null, plats:[], mobs:[], items:[], shots:[], bolts:[], parts:[], texts:[], clouds:[],
+  camY:0, score:0, bonus:0, maxH:0, lastPlatY:0, lastMobY:0, shieldT:0, rocketT:0, shake:0, shootCD:0,
+  nextCoinM:COIN_EVERY_M, runCoins:0, finished:false,
+
+  get char(){ return charById(this.charId); },
+  get phys(){ return Object.assign({}, PHYS_DEFAULT, this.char.physics || {}); },
+  get proj(){ return PROJECTILES[this.char.projectile] || PROJECTILES.samen; },
+  get heightM(){ return this.maxH; },
+
+  start(mode, charId){
+    this.mode = mode; this.charId = charId; this.finished = false;
+    this.P = { x: W/2, y: 0, vx: 0, vy: JUMP, r: 20, face: 1, squash: 0, wob: 0, dead: false, spin: 0, shootT: 0 };
+    this.plats = []; this.mobs = []; this.items = []; this.shots = []; this.bolts = []; this.parts = []; this.texts = [];
+    this.camY = -H*0.6; this.score = 0; this.bonus = 0; this.maxH = 0; this.rocketT = 0; this.shieldT = 0; this.shake = 0; this.shootCD = 0;
+    this.lastPlatY = 40; this.lastMobY = -900; this.nextCoinM = COIN_EVERY_M; this.runCoins = 0;
+    this.plats.push(this.mkPlat(W/2 - 35, 40, 'normal'));
+    while(this.lastPlatY > this.camY - 200) this.genNext();
+    UI.hud();
+  },
+  mkClouds(){ this.clouds = []; for(let i=0;i<7;i++) this.clouds.push({ x: rnd(-60, W), y: rnd(0,1), s: rnd(0.6,1.3), p: rnd(0.15,0.45) }); },
+  mkPlat(x, y, type){
+    return { x, y, w:70, h:14, type, vx: type === 'move' ? (Math.random() < .5 ? -1 : 1) * rnd(1, 2.2 + this.score/5000) : 0,
+             broken:false, fall:0, gone:false, spring:null };
+  },
+  diff(){ return Math.min(1, this.score / 10000); },
+
+  // ---- level generation (called while the camera climbs)
+  genNext(){
+    const d = this.diff();
+    const y = this.lastPlatY - rnd(38 + d*40, Math.min(80 + d*80, 150));
+    const x = rnd(5, W - 75);
+    const r = Math.random();
+    const atM = Math.round(-y * M_PER_PX);
+    let type = 'normal';
+    if(this.score > 400 && r < 0.12 + d*0.25) type = 'move';
+    else if(this.score > 1200 && r < 0.20 + d*0.30) type = 'vanish';
+    // coin milestone: only regular runs, placed on a safe (normal) platform
+    const coinHere = this.mode === 'normal' && atM >= this.nextCoinM;
+    if(coinHere) type = 'normal';
+    const p = this.mkPlat(x, y, type);
+    this.plats.push(p);
+    if(coinHere){
+      this.items.push({ type:'coin', plat:p, x:0, y:p.y - 40, t:0 });
+      this.nextCoinM += COIN_EVERY_M;
+    }
+    if(this.score > 600 && Math.random() < 0.18 + d*0.2){
+      let bx = rnd(5, W - 75); if(Math.abs(bx - x) < 80) bx = (bx + 160) % (W - 80);
+      this.plats.push(this.mkPlat(bx, y + rnd(15, 35), 'break'));
+    }
+    if(type !== 'vanish' && !coinHere){
+      const q = Math.random();
+      if(q < 0.07) p.spring = { off: rnd(8, 44), t: 0 };
+      else if(q < 0.082 && this.score > 800) this.items.push({ type:'rocket', plat:p, x:0, y:p.y - 40 });
+      else if(q < 0.094 && this.score > 1500) this.items.push({ type:'shield', plat:p, x:0, y:p.y - 36 });
+    }
+    // enemies: picked from the registry by height
+    if(this.maxH > 650 && y < this.lastMobY - 520 && Math.random() < 0.06 + d*0.08 && !coinHere){
+      const pool = Object.keys(ENEMIES).filter(k => ENEMIES[k].minHeight <= atM);
+      if(pool.length){ this.spawnMob(pool[Math.floor(Math.random() * pool.length)], p, y); this.lastMobY = y; }
+    }
+    this.lastPlatY = y;
+  },
+  spawnMob(kind, plat, y){
+    let def = ENEMIES[kind];
+    if(def.onPlatform && plat.type !== 'normal'){ kind = 'stachi'; def = ENEMIES.stachi; }
+    const m = { kind, hp: def.hp, r: def.r, t: rnd(0, 6), dead: false, fall: 0, flash: 0, face: 1, stun: 0,
+                x: rnd(40, W - 40), y: y - rnd(70, 110), vx: 0 };
+    def.init(m, plat, this);
+    this.mobs.push(m);
+    return m;
+  },
+
+  // ---- shooting with the current character's projectile
+  shoot(tx, ty){
+    const P = this.P;
+    if(!P || P.dead || this.shootCD > 0) return;
+    const pr = this.proj, sx = P.x, sy = P.y - 18;
+    const dx = tx - sx; let dy = (ty + this.camY) - sy;
+    if(dy > -20) dy = -20;                         // always upwards
+    const a = clamp(Math.atan2(dx, -dy), -1.4, 1.4);
+    const n = pr.count || 1;
+    for(let i=0;i<n;i++){
+      const ang = a + (n > 1 ? (i - (n-1)/2) * pr.spread : 0) + (pr.jitter ? rnd(-pr.jitter, pr.jitter) : 0);
+      this.shots.push({ x: sx, y: sy, vx: Math.sin(ang) * pr.speed, vy: -Math.cos(ang) * pr.speed, life: 80, ang });
+    }
+    this.shootCD = pr.cooldown; P.shootT = 10; sfx(pr.sound || 'shoot');
+  },
+  // projectile effects (used by PROJECTILES[].onHit)
+  boostPlayer(v){ if(!this.P.dead && this.P.vy > -v){ this.P.vy = -v; this.burst(this.P.x, this.P.y + 18, '#d1913f', 6); } },
+  knockUp(m){
+    const def = ENEMIES[m.kind];
+    if(!def.onPlatform) m.y -= 32;
+    m.stun = 45; this.burst(m.x, m.y, '#c8ff6a', 8);
+  },
+
+  burst(x, y, c, n){ for(let i=0;i<n;i++) this.parts.push({ x, y, vx: rnd(-3,3), vy: rnd(-4,1), life: rnd(20,40), c }); },
+  floatText(x, y, s, c){ this.texts.push({ x, y, s, c: c || '#ffe14a', life: 55 }); },
+  killMob(m, how){
+    const def = ENEMIES[m.kind];
+    m.dead = true; m.fall = -3;
+    this.bonus += def.pts; this.floatText(m.x, m.y - 20, '+' + def.pts);
+    this.burst(m.x, m.y, def.color, 18);
+    sfx(how === 'stomp' ? 'stomp' : 'kill'); haptic(how === 'stomp' ? 'stomp' : 'kill'); this.shake = 7; UI.popScore();
+  },
+  die(){
+    const P = this.P; if(P.dead) return;
+    P.dead = true; P.vy = -7; P.vx = 0; this.rocketT = 0; this.shieldT = 0; sfx('lose'); haptic('die'); UI.flash(); this.shake = 10;
+  },
+  collectCoin(it){
+    it.taken = true;
+    Save.addCoins(1); this.runCoins++;
+    sfx('coin'); haptic('coin'); this.burst(it.x, it.y, '#ffd23a', 20); this.burst(it.x, it.y, '#ffffff', 8);
+    this.floatText(it.x, it.y - 24, '+1 Münze', '#ffe27a');
+    UI.hud(true);
+  },
+  finish(reason){                     // reason: 'fall' | 'limit'
+    if(this.finished) return; this.finished = true;
+    if(this.mode === 'test'){ if(reason === 'limit') sfx('fanfare'); UI.showTestEnd(reason === 'limit'); }
+    else { const isNew = Save.submitBest(this.score); UI.showOver(isNew); }
+  },
+
+  // ---- one fixed 60 Hz step
+  update(){
+    const P = this.P, ph = this.phys;
+    if(this.shootCD > 0) this.shootCD--;
+    if(P.shootT > 0) P.shootT--;
+    if(P.wob > 0) P.wob = Math.max(0, P.wob - 0.03);
+
+    // player
+    if(!P.dead){
+      const t = readTilt();
+      P.vx += (t * MAXVX - P.vx) * 0.22;
+      if(Math.abs(P.vx) > 0.4) P.face = P.vx > 0 ? 1 : -1;
+    } else P.spin += 0.25;
+    P.x += P.vx;
+    if(P.x < -P.r) P.x += W + P.r*2;
+    if(P.x > W + P.r) P.x -= W + P.r*2;
+    if(this.rocketT > 0){
+      this.rocketT--; P.vy = ROCKET_V;
+      if(this.rocketT % 2 === 0) this.parts.push({ x: P.x - P.face*14 + rnd(-4,4), y: P.y + 26, vx: rnd(-1,1), vy: rnd(2,4), life: 25, c: Math.random() < .5 ? '#ffb03b' : '#ff5a36' });
+    } else P.vy += GRAV;
+    if(this.shieldT > 0){ this.shieldT--; if(this.shieldT === 0) sfx('pop'); }
+    const prevY = P.y;
+    P.y += P.vy;
+    P.squash *= 0.85;
+
+    // platforms
+    if(!P.dead && P.vy > 0 && this.rocketT === 0){
+      for(const p of this.plats){
+        if(p.gone || p.broken) continue;
+        const feet = P.y + P.r, prevFeet = prevY + P.r;
+        if(prevFeet <= p.y + 2 && feet >= p.y && P.x + P.r*0.7 > p.x && P.x - P.r*0.7 < p.x + p.w){
+          if(p.type === 'break'){ p.broken = true; sfx('crack'); this.burst(p.x + p.w/2, p.y, '#9b6a3c', 10); continue; }
+          if(p.spring && P.x > p.x + p.spring.off - 8 && P.x < p.x + p.spring.off + 26){ P.vy = SPRING * ph.jump; p.spring.t = 14; sfx('spring'); }
+          else { P.vy = JUMP * ph.jump; sfx(ph.wobble ? 'boing' : 'jump'); }
+          P.y = p.y - P.r; P.squash = 1; if(ph.wobble) P.wob = 1;
+          if(p.type === 'vanish'){ p.gone = true; this.burst(p.x + p.w/2, p.y, '#ffffff', 12); }
+          break;
+        }
+      }
+    }
+    for(const p of this.plats){
+      if(p.type === 'move'){ p.x += p.vx; if(p.x < 0 || p.x + p.w > W) p.vx *= -1; }
+      if(p.broken){ p.fall += 0.6; p.y += p.fall; }
+      if(p.spring && p.spring.t > 0) p.spring.t--;
+    }
+
+    // items
+    for(const it of this.items){
+      if(it.taken) continue;
+      if(it.plat){ it.x = it.plat.x + 35; it.y = it.plat.y - (it.type === 'rocket' ? 22 : it.type === 'coin' ? 40 : 18); }
+      if(it.type === 'coin') it.t = (it.t || 0) + 1;
+      const reach = it.type === 'coin' ? 32 : 28;
+      if(!P.dead && Math.abs(P.x - it.x) < reach && Math.abs(P.y - it.y) < 36){
+        if(it.type === 'coin'){ this.collectCoin(it); continue; }
+        it.taken = true;
+        if(it.type === 'rocket'){ this.rocketT = 140; sfx('rocket'); }
+        else { this.shieldT = 540; sfx('shield'); }
+      }
+    }
+
+    // projectiles
+    const pr = this.proj;
+    for(const s of this.shots){
+      s.x += s.vx; s.y += s.vy; s.life--;
+      for(const m of this.mobs){
+        if(m.dead || s.life <= 0) continue;
+        const def = ENEMIES[m.kind];
+        if(!def.shootable) continue;            // e.g. Wirbel: shots pass through
+        if(Math.hypot(s.x - m.x, s.y - this.mobY(m)) < m.r + pr.hitR){
+          s.life = 0; m.hp--; m.flash = 8;
+          if(pr.onHit) pr.onHit(this, m);
+          if(m.hp <= 0) this.killMob(m, 'shot'); else { sfx('hit'); haptic('hit'); this.burst(s.x, s.y, '#ffffff', 5); }
+        }
+      }
+    }
+    this.shots = this.shots.filter(s => s.life > 0 && s.y > this.camY - 60);
+
+    // enemies
+    const prot = this.shieldT > 0 || this.rocketT > 0;
+    for(const m of this.mobs){
+      const def = ENEMIES[m.kind];
+      if(m.flash > 0) m.flash--;
+      if(m.dead){ m.fall += 0.5; m.y += m.fall; continue; }
+      m.t += 0.05;
+      if(m.stun > 0) m.stun--; else def.update(m, this);
+      if(P.dead) continue;
+      const dx = P.x - m.x, dy = P.y - this.mobY(m);
+      if(Math.hypot(dx, dy) < P.r + m.r - 4){
+        if(!def.shootable && !def.stomp){ if(!prot) this.die(); continue; }
+        if(def.stomp && P.vy > 0 && dy < -6){ this.killMob(m, 'stomp'); P.vy = JUMP * 1.1 * ph.jump; P.squash = 1; }
+        else if(prot) this.killMob(m, 'shot');
+        else this.die();
+      }
+    }
+    for(const b of this.bolts){
+      b.y += b.vy;
+      if(!P.dead && Math.abs(b.x - P.x) < 14 && Math.abs(b.y - P.y) < 30){
+        if(prot){ b.y = 1e9; this.burst(P.x, P.y - 20, '#ffe14a', 8); } else this.die();
+      }
+    }
+    this.bolts = this.bolts.filter(b => b.y < this.camY + H + 50);
+
+    // camera, height, score
+    if(!P.dead){
+      const target = P.y - H*0.42;
+      if(target < this.camY) this.camY = target;
+      const h = Math.max(0, Math.round(-P.y * M_PER_PX));
+      if(h > this.maxH) this.maxH = h;
+    }
+    if(this.mode === 'test') this.maxH = Math.min(this.maxH, TEST_LIMIT_M);
+    const ns = this.maxH + this.bonus;
+    if(ns !== this.score){ this.score = ns; UI.hud(); }
+
+    if(this.mode === 'test' && this.maxH >= TEST_LIMIT_M && !P.dead){ this.finish('limit'); return; }
+
+    while(this.lastPlatY > this.camY - 120) this.genNext();
+    const bottom = this.camY + H;
+    this.plats = this.plats.filter(p => p.y < bottom + 120);
+    this.mobs  = this.mobs.filter(m => m.y < bottom + 200);
+    this.items = this.items.filter(i => !i.taken && i.y < bottom + 100);
+    for(const q of this.parts){ q.x += q.vx; q.y += q.vy; q.vy += 0.15; q.life--; }
+    this.parts = this.parts.filter(q => q.life > 0);
+    for(const t of this.texts){ t.y -= 1; t.life--; }
+    this.texts = this.texts.filter(t => t.life > 0);
+    if(this.shake > 0) this.shake *= 0.85;
+
+    if(P.y - P.r > bottom){
+      if(!P.dead){ P.dead = true; sfx('lose'); haptic('die'); }
+      this.finish('fall');
+    }
+  },
+  mobY(m){ return ENEMIES[m.kind].hover ? m.y + Math.sin(m.t) * 6 : m.y; }
+};
+
+// ---- 60_render.js
+// ===================================================================== rendering
+function lerpC(a, b, t){
+  const pa = parseInt(a.slice(1),16), pb = parseInt(b.slice(1),16), f = s => ((pa>>s)&255)*(1-t) + ((pb>>s)&255)*t;
+  return 'rgb(' + (f(16)|0) + ',' + (f(8)|0) + ',' + (f(0)|0) + ')';
+}
+const R = {
+  menuT: 0,
+  sky(g){
+    const t = Math.min(1, (g.score || 0) / 14000), cy = g.camY || 0;
+    const gr = ctx.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, lerpC('#5fb4ff', '#120a3a', t)); gr.addColorStop(1, lerpC('#d8f1ff', '#3b2a7a', t));
+    ctx.fillStyle = gr; ctx.fillRect(-OX - 2, 0, VW + 4, H);
+    if(t > 0.4){
+      ctx.fillStyle = 'rgba(255,255,255,' + ((t - 0.4) * 1.4).toFixed(2) + ')';
+      for(let i=0;i<40;i++){ const sx = (i*97.3) % VW - OX, sy = ((i*151.7 - cy*0.05) % H + H) % H; ctx.fillRect(sx, sy, 2, 2); }
+    }
+    ctx.globalAlpha = 0.8 - t*0.6;
+    for(const c of g.clouds){
+      const span = H + 160, y = (((c.y*span) - cy*c.p) % span + span) % span - 80;
+      spr('wolke', c.x * VW / W - OX, y, 120*c.s, 60*c.s);
+    }
+    ctx.globalAlpha = 1;
+  },
+  plat(g, p){
+    const y = p.y - g.camY, n = 'plat_' + p.type;
+    if(p.broken){
+      const s = SPR[n]; if(!s) return;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p.fall/14);
+      ctx.save(); ctx.translate(p.x + 17, y); ctx.rotate(0.2); ctx.drawImage(s, 0, 0, s.width/2, s.height, -17, 0, 35, 18); ctx.restore();
+      ctx.save(); ctx.translate(p.x + 52, y); ctx.rotate(-0.2); ctx.drawImage(s, s.width/2, 0, s.width/2, s.height, -17, 0, 35, 18); ctx.restore();
+      ctx.restore(); return;
+    }
+    if(p.spring){ const sx = p.x + p.spring.off; if(p.spring.t > 0) spr('spring_open', sx, y - 27); else spr('spring', sx, y - 15); }
+    spr(n, p.x, y);
+  },
+  // character sprite with squash/stretch and optional jelly wobble
+  character(g, sprite, x, y, P, ph){
+    ctx.save(); ctx.translate(x, y);
+    if(P.dead) ctx.rotate(P.spin);
+    let sx = 1 + P.squash * ph.squash, sy = 1 - P.squash * ph.squash;
+    if(ph.wobble && P.wob > 0){ const w = Math.sin(P.wob * 28) * 0.14 * P.wob; sx += w; sy -= w; }
+    ctx.translate(0, 26); ctx.scale(P.face * sx, sy); ctx.translate(0, -26);   // squash around the feet
+    if(g.rocketT > 0) spr('rocket', -34, -10, 21, 30);
+    if(P.shootT > 0) ctx.rotate(-0.3);
+    spr(sprite, -30, -34, 60, 60);
+    ctx.restore();
+    if(g.shieldT > 0 && (g.shieldT > 120 || (g.shieldT >> 3) % 2)) spr('shield', x - 36, y - 38, 72, 72);
+  },
+  mob(g, m){
+    const def = ENEMIES[m.kind], y = g.mobY(m) - g.camY, x = m.x, [w, h] = GFX[def.sprite];
+    ctx.save(); ctx.translate(x, y);
+    if(m.dead) ctx.rotate(m.fall * 0.08);
+    if(def.sway) ctx.rotate(Math.sin(m.t * 3) * 0.08);
+    if(m.flash > 0) ctx.globalAlpha = 0.5;
+    if(m.face < 0) ctx.scale(-1, 1);
+    if(def.spin) ctx.rotate(m.t * def.spin);
+    if(m.stun > 0) ctx.rotate(Math.sin(m.stun) * 0.25);
+    spr(def.sprite, -w/2, -h/2, w, h);
+    ctx.restore();
+    if(m.stun > 0 && !m.dead){ ctx.fillStyle = '#c8ff6a'; for(let i=0;i<3;i++){ const a = m.t*4 + i*2.1; ctx.fillRect(x + Math.cos(a)*16 - 2, y - h/2 - 6 + Math.sin(a)*4, 4, 4); } }
+    if(!m.dead && def.hp > 1){
+      for(let i=0;i<def.hp;i++){ ctx.fillStyle = i < m.hp ? '#ff5050' : 'rgba(0,0,0,.25)'; ctx.fillRect(x - 13 + i*10, y - h/2 - 9, 8, 4); }
+    }
+  },
+  coin(g, it){
+    const x = it.x, y = it.y - g.camY + Math.sin(it.t / 12) * 3, k = Math.abs(Math.cos(it.t / 14));
+    ctx.save(); ctx.translate(x, y);
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(it.t / 8);
+    ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1; ctx.scale(Math.max(0.15, k), 1);
+    spr('coin', -13, -13, 26, 26);
+    ctx.restore();
+  },
+  text(s, x, y, size, color){
+    ctx.font = '900 ' + size + 'px system-ui,Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,20,50,.55)'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y);
+    ctx.fillStyle = color; ctx.fillText(s, x, y);
+  },
+  menu(g){
+    this.menuT++;
+    const st = $('stage').getBoundingClientRect();
+    const sh = st.height ? st.height / scale : 150;
+    const by = st.height ? st.bottom / scale - 18 : H * 0.45;
+    const amp = clamp(sh * 0.62, 85, 300), b = Math.abs(Math.sin(this.menuT / (22 + amp / 20))) * amp;
+    spr('plat_normal', W/2 - 35, by);
+    const c = charById(Save.d.selected);
+    ctx.save(); ctx.translate(W/2, by - 20 - b); const sq = b < 5 ? 0.15 : 0; ctx.scale(1 + sq, 1 - sq);
+    spr(c.sprite, -30, -34, 60, 60); ctx.restore();
+    spr('enemy_stachi', 36 + Math.sin(this.menuT/50)*14, by - Math.max(120, sh * 0.7), 44, 44);
+    spr('enemy_hornisse', W - 96 + Math.cos(this.menuT/40)*16, by - Math.max(50, sh * 0.32), 50, 38);
+    if(sh > 260) spr('coin', 70 + Math.sin(this.menuT/30)*6, by - sh * 0.25, 26, 26);
+  },
+  world(g){
+    ctx.save();
+    if(OX > 1){                                   // wide screens: mark the play field edges
+      ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(-OX, 0, OX, H); ctx.fillRect(W, 0, OX, H);
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-2, 0, 2, H); ctx.fillRect(W, 0, 2, H);
+      ctx.beginPath(); ctx.rect(0, -10, W, H + 20); ctx.clip();
+    }
+    if(g.shake > 0.5) ctx.translate(rnd(-g.shake, g.shake), rnd(-g.shake, g.shake));
+    for(const p of g.plats) if(!p.gone) this.plat(g, p);
+    const bob = Math.sin(Date.now() / 220) * 2;
+    for(const it of g.items){
+      if(it.type === 'coin') this.coin(g, it);
+      else if(it.type === 'rocket') spr('rocket', it.x - 14, it.y - g.camY - 20 + bob);
+      else spr('shield_item', it.x - 16, it.y - g.camY - 16 + bob);
+    }
+    for(const m of g.mobs) this.mob(g, m);
+    for(const b of g.bolts) spr('enemy_blitz', b.x - 9, b.y - g.camY - 18);
+    const pr = g.proj, [pw, ph_] = GFX[pr.sprite];
+    for(const s of g.shots){
+      if(pr.rotate){ ctx.save(); ctx.translate(s.x, s.y - g.camY); ctx.rotate(s.ang + (pr.sprite === 'proj_laserknochen' ? -Math.PI/2 : 0)); spr(pr.sprite, -pw/2, -ph_/2); ctx.restore(); }
+      else spr(pr.sprite, s.x - pw/2, s.y - g.camY - ph_/2);
+    }
+    for(const q of g.parts){ ctx.globalAlpha = Math.max(0, q.life / 40); ctx.fillStyle = q.c; ctx.fillRect(q.x - 2, q.y - g.camY - 2, 4, 4); }
+    ctx.globalAlpha = 1;
+    const P = g.P, py = P.y - g.camY, c = g.char, ph = g.phys;
+    this.character(g, c.sprite, P.x, py, P, ph);
+    if(P.x < P.r) this.character(g, c.sprite, P.x + W, py, P, ph);
+    if(P.x > W - P.r) this.character(g, c.sprite, P.x - W, py, P, ph);
+    for(const t of g.texts){ ctx.globalAlpha = Math.min(1, t.life / 20); this.text(t.s, t.x, t.y - g.camY, 20, t.c); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  },
+  draw(g){
+    this.sky(g);
+    const inMenu = state === 'menu' || state === 'chars' || (state === 'settings' && settingsFrom === 'menu');
+    if(inMenu) this.menu(g); else this.world(g);
+  }
+};
+
+// ---- 70_ui.js
+// ===================================================================== screens / UI
+let state = 'menu', settingsFrom = 'menu';
+const SCREENS = ['menu','chars','pause','over','testend','settings'];
+function show(st){
+  state = st;
+  SCREENS.forEach(s => $(s).classList.toggle('on', s === st));
+  const inRun = st === 'play' || st === 'pause';
+  $('hud').classList.toggle('on', inRun);
+  $('testBadge').classList.toggle('on', inRun && Game.mode === 'test');
+  UI.controls();
+  UI.coins();
+  if(st === 'pause') UI.quick();
+  if(st !== 'menu') $('exitAsk').classList.remove('on');
+  $('menuBest').textContent = Save.d.best > 0 ? 'Rekord: ' + Save.d.best : '';
+  applyVolume();
+}
+function startRun(mode, charId){ Game.start(mode, charId); show('play'); }
+
+const UI = {
+  toastT: null,
+  controls(){
+    const touch = controlMode() === 'touch';
+    $('shootBtn').classList.toggle('on', state === 'play' && touch);
+    $('menuHint').textContent = touch ? 'Links/rechts gedrückt halten zum Lenken · Feuerknopf zum Schießen'
+                                      : 'Handy neigen zum Lenken · Tippen zum Schießen';
+  },
+  popScore(){ const e = $('score'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); },
+  flash(){ const f = $('flash'); f.style.transition = 'none'; f.style.opacity = '.45'; void f.offsetWidth; f.style.transition = ''; f.style.opacity = '0'; },
+  // generic confirmation dialog (used before spending coins)
+  confirm(title, text, yesLabel, onYes){
+    $('cfTitle').textContent = title; $('cfText').textContent = text; $('cfYes').textContent = yesLabel;
+    $('cfYes').onclick = () => { this.closeConfirm(); onYes(); };
+    $('cfNo').onclick = () => { sfx('click'); this.closeConfirm(); };
+    $('confirm').classList.add('on');
+  },
+  closeConfirm(){ $('confirm').classList.remove('on'); },
+  isConfirmOpen(){ return $('confirm').classList.contains('on'); },
+  askUnlock(id){
+    const c = charById(id);
+    if(!Save.canUnlock(id)){ sfx('deny'); this.toast('Du brauchst ' + c.price + ' Münzen (du hast ' + Save.coins + ').'); return; }
+    this.confirm('Freischalten?', c.name + ' für ' + c.price + ' Münzen freischalten? Danach hast du noch ' + (Save.coins - c.price) + ' Münzen.',
+                 'Freischalten', () => this.unlock(id));
+  },
+  quick(){
+    for(const [id, key] of [['qMus','musOn'],['qSfx','sfxOn']]){
+      const b = $(id); b.classList.toggle('on', S[key]);
+      b.querySelector('span').textContent = (key === 'musOn' ? 'Musik ' : 'Effekte ') + (S[key] ? 'an' : 'aus');
+      b.onclick = () => { S[key] = !S[key]; Save.write(); applyVolume(); audioInit(); sfx('click'); haptic('tap'); this.quick(); };
+    }
+  },
+  toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.remove('on'), 1800); },
+  coins(bump){
+    for(const id of ['hudCoins','menuCoins','charsCoins','teCoins']){
+      const el = $(id); el.querySelector('span').textContent = Save.coins;
+      if(bump){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    }
+  },
+  hud(bump){
+    const g = Game;
+    $('score').textContent = g.score;
+    $('height').textContent = g.maxH + ' m';
+    $('hudBest').textContent = g.mode === 'test' ? '' : 'Rekord ' + Math.max(Save.d.best, g.score);
+    if(g.mode === 'test'){
+      $('testName').textContent = 'TESTLAUF · ' + g.char.name;
+      $('testTxt').textContent = g.maxH + ' / ' + TEST_LIMIT_M + ' m';
+      $('testBar').firstElementChild.style.width = Math.min(100, g.maxH / TEST_LIMIT_M * 100) + '%';
+    }
+    this.coins(bump);
+  },
+  showOver(isNew){
+    const g = Game;
+    $('overScore').textContent = g.score;
+    $('overHeight').textContent = 'Höhe: ' + g.maxH + ' m';
+    $('overBest').textContent = 'Rekord: ' + Save.d.best;
+    $('overNew').style.display = isNew && g.score > 0 ? 'block' : 'none';
+    $('overCoins').querySelector('span').textContent = '+' + g.runCoins + ' (gesamt ' + Save.coins + ')';
+    show('over');
+  },
+  showTestEnd(reached){
+    const g = Game, c = g.char;
+    $('teTitle').textContent = reached ? 'Testlimit von ' + TEST_LIMIT_M + ' m erreicht!' : 'Testlauf beendet';
+    $('teImg').src = gfxUrl(c.sprite);
+    $('teName').textContent = c.name;
+    $('teHeight').textContent = 'Erreicht: ' + g.maxH + ' / ' + TEST_LIMIT_M + ' m';
+    this.teUnlockBtn();
+    show('testend');
+  },
+  teUnlockBtn(){
+    const c = Game.char, b = $('teUnlock');
+    if(Save.isUnlocked(c.id)){ b.textContent = 'Auswählen & spielen'; b.dataset.act = 'teplay'; b.disabled = false; b.className = 'btn green'; }
+    else {
+      b.dataset.act = 'teunlock'; b.className = 'btn';
+      b.disabled = !Save.canUnlock(c.id);
+      b.textContent = b.disabled ? 'Freischalten (' + Save.coins + ' / ' + c.price + ' Münzen)' : 'Mit ' + c.price + ' Münzen freischalten';
+    }
+  },
+  // ---- character selection
+  buildChars(){
+    const list = $('charList'); list.innerHTML = '';
+    for(const c of CHARACTERS){
+      const pr = PROJECTILES[c.projectile];
+      const sel = Save.d.selected === c.id, un = Save.isUnlocked(c.id);
+      const el = document.createElement('div');
+      el.className = 'ch' + (sel ? ' sel' : '') + (un ? '' : ' locked');
+      const status = sel ? '<span class="st s">Ausgewählt</span>'
+                   : un ? '<span class="st u">Freigeschaltet</span>'
+                   : '<span class="st l">Gesperrt (' + Math.min(Save.coins, c.price) + ' / ' + c.price + ' Münzen)</span>';
+      el.innerHTML =
+        '<div class="pv"><img src="' + gfxUrl(c.sprite) + '" alt="">' + (un ? '' : '<span class="lock">🔒</span>') + '</div>' +
+        '<div class="ci"><b>' + c.name + '</b>' +
+        '<div class="pj"><img src="' + gfxUrl(pr.sprite) + '" alt="">' + pr.name + (pr.count > 1 ? ' ×' + pr.count : '') + '</div>' +
+        '<div class="ds">' + c.desc + ' ' + pr.desc + '.</div>' + status + '<div class="bt"></div></div>';
+      const bt = el.querySelector('.bt');
+      const btn = (label, cls, fn, disabled) => { const b = document.createElement('button'); b.textContent = label; b.className = cls || '';
+        b.disabled = !!disabled; b.onclick = e => { e.stopPropagation(); audioInit(); fn(); }; bt.appendChild(b); };
+      if(un && !sel) btn('Auswählen', '', () => { Save.select(c.id); sfx('click'); this.buildChars(); });
+      if(!un){
+        btn('Freischalten', 'o', () => this.askUnlock(c.id), !Save.canUnlock(c.id));
+        btn('Testen', 'p', () => { sfx('click'); startRun('test', c.id); });
+      }
+      list.appendChild(el);
+    }
+    this.coins();
+  },
+  unlock(id){
+    if(Save.unlock(id)){ sfx('unlock'); haptic('unlock'); this.toast(charById(id).name + ' freigeschaltet!'); this.coins(true); }
+    else { sfx('deny'); this.toast('Du brauchst ' + Save.priceOf(id) + ' Münzen.'); }
+    if(state === 'chars') this.buildChars();
+    if(state === 'testend') this.teUnlockBtn();
+  },
+  // ---- settings
+  buildSettings(){
+    const tog = (id, key) => { const b = $(id); b.className = 'tog' + (S[key] ? ' on' : ''); b.textContent = S[key] ? 'An' : 'Aus';
+      b.onclick = () => { S[key] = !S[key]; Save.write(); applyVolume(); audioInit(); sfx('click'); this.buildSettings(); }; };
+    tog('musOn', 'musOn'); tog('sfxOn', 'sfxOn'); tog('vibOn', 'vib'); tog('inv', 'inv');
+    const rng = (id, key, valId, fmt) => { const r = $(id); r.value = S[key]; $(valId).textContent = fmt(S[key]);
+      r.oninput = () => { S[key] = +r.value; $(valId).textContent = fmt(S[key]); applyVolume(); };
+      r.onchange = () => { Save.write(); audioInit(); if(key === 'sfxVol') sfx('jump'); }; };
+    rng('musVol', 'musVol', 'musVal', v => v + '%');
+    rng('sfxVol', 'sfxVol', 'sfxVal', v => v + '%');
+    rng('sens', 'sens', 'sensVal', v => (v/100).toFixed(1) + '×');
+    $('sensorInfo').textContent = sensorStatus();
+    document.querySelectorAll('#ctrlSeg button').forEach(b => {
+      b.classList.toggle('on', S.ctrl === b.dataset.c);
+      b.onclick = () => { S.ctrl = b.dataset.c; Save.write(); sfx('click'); haptic('tap'); askSensorPermission(); this.buildSettings(); };
+    });
+  }
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b || b.disabled) return;
+  audioInit(); askSensorPermission(); sfx('click'); haptic('tap');
+  const a = b.dataset.act;
+  if(a === 'play') startRun('normal', Save.d.selected);
+  else if(a === 'restart') startRun(Game.mode, Game.charId);
+  else if(a === 'resume') show('play');
+  else if(a === 'teunlock'){ UI.askUnlock(Game.charId); return; }
+  else if(a === 'menu') show('menu');
+  else if(a === 'chars'){ UI.buildChars(); show('chars'); }
+  else if(a === 'settings'){ settingsFrom = state; UI.buildSettings(); show('settings'); }
+  else if(a === 'back') show(state === 'settings' ? settingsFrom : 'menu');
+  else if(a === 'retest') startRun('test', Game.charId);
+  else if(a === 'teplay'){ Save.select(Game.charId); startRun('normal', Game.charId); }
+});
+$('pauseBtn').addEventListener('touchstart', e => e.stopPropagation(), {passive:true});
+$('pauseBtn').addEventListener('click', e => { e.stopPropagation(); audioInit(); sfx('click'); if(state === 'play') show('pause'); });
+document.querySelectorAll('.coinimg').forEach(im => im.src = gfxUrl('coin'));
+
+// Android back button / app lifecycle (called from native code)
+let exitArmedUntil = 0;
+$('exitStay').onclick = () => { sfx('click'); exitArmedUntil = 0; $('exitAsk').classList.remove('on'); };
+function onBack(){
+  if(UI.isConfirmOpen()){ UI.closeConfirm(); return ''; }
+  if(state === 'menu'){
+    if(Date.now() < exitArmedUntil) return 'exit';      // second Back within 2.5 s closes the app
+    exitArmedUntil = Date.now() + 2500; $('exitAsk').classList.add('on');
+    setTimeout(() => { if(Date.now() >= exitArmedUntil) $('exitAsk').classList.remove('on'); }, 2600);
+    return '';
+  }
+  if(state === 'play') show('pause');
+  else if(state === 'pause') show('play');
+  else if(state === 'settings') show(settingsFrom);
+  else if(state === 'chars' || state === 'over' || state === 'testend') show('menu');
+  return '';
+}
+function onAppPause(){ appHidden = true; if(state === 'play') show('pause'); if(AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend(); }
+function onAppResume(){ appHidden = false; if(AU.ctx) AU.ctx.resume(); Loop.last = performance.now(); }
+window.onBack = onBack; window.onAppPause = onAppPause; window.onAppResume = onAppResume;
+document.addEventListener('visibilitychange', () => { if(document.hidden) onAppPause(); else onAppResume(); });
+
+// ---- 90_main.js
+// ===================================================================== main loop
+const Loop = {
+  last: performance.now(), acc: 0, STEP_MS: 1000 / 60,
+  frame(now){
+    Loop.acc += Math.min(100, now - Loop.last); Loop.last = now;
+    while(Loop.acc >= Loop.STEP_MS){ if(state === 'play') Game.update(); Loop.acc -= Loop.STEP_MS; }
+    R.draw(Game);
+    if((Loop.f = (Loop.f || 0) + 1) % 30 === 0) UI.controls();
+    requestAnimationFrame(Loop.frame);
+  }
+};
+window.addEventListener('resize', resize);
+loadImages().then(() => {
+  resize(); Game.mkClouds(); Game.start('normal', Save.d.selected); show('menu');
+  $('loading').style.display = 'none';
+  requestAnimationFrame(Loop.frame);
+});
+// hook for automated tests (harmless in the app)
+window.SH = { Game, Save, ENEMIES, CHARACTERS, get state(){ return state; },
+  spawn(k){ const g = Game; const p = g.plats.find(q => q.type === 'normal' && q.y < g.P.y - 150) || g.plats[0]; return g.spawnMob(k, p, g.P.y - 60); },
+  item(t){ Game.items.push({ type:t, x:Game.P.x, y:Game.P.y, t:0 }); } };
+
+})();
+</script>
+<script>
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
